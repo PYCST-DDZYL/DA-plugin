@@ -83,7 +83,7 @@ claude plugin install da-plugin@da-plugin
 网络连不上 GitHub。安装程序会自动再试国内镜像（npmmirror）；两个都不通的话，检查一下代理或 VPN，然后输入 `/DA` 重试。
 
 **只想在 Claude Code 里看到它，切走就藏起来？**
-设置 › 显示方式 › 关掉「一直留在桌面」。（这个功能目前只在 Windows 上有效；在 Claude 桌面版里它分不出 Chat 页和 Code 页，只要 Claude 窗口在前面就会显示。）
+设置 › 显示方式 › 关掉「一直留在桌面」。在 Claude 桌面版里，只有切到 Code 页才显示，切到 Chat、Cowork 或别的软件就藏起来。（这个功能目前只在 Windows 上有效。）
 
 **怎么更新？**
 让 Claude Code 运行 `claude plugin update da-plugin@da-plugin`，再重启 Claude Code。

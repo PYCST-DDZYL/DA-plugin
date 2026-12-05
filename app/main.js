@@ -96,6 +96,7 @@ const claudePids = new Map() // pid -> its ancestor pids (incl. itself)
 const snapshotMode = !!process.env.WOBBLE_SNAPSHOT
 const foreground = new Foreground()
 let fgPid = 0
+let fgTag = '-'
 let summonedAt = Date.now()
 let dragging = false
 
@@ -127,6 +128,9 @@ function checkPids() {
 }
 function claudeInFront() {
   if (fgPid === process.pid) return true // the buddy itself
+  // The Claude desktop app: only its Code page counts, not Chat or Cowork.
+  if (fgTag === 'other') return false
+  if (fgTag === 'code' || fgTag === '?') return true
   for (const ids of claudePids.values()) if (ids.has(fgPid)) return true
   return false
 }
@@ -150,7 +154,7 @@ function updateVisibility() {
     win.hide()
   } else return
   if (process.env.WOBBLE_DEBUG) {
-    fs.appendFileSync(process.env.WOBBLE_DEBUG, `${new Date().toISOString()} ${show ? 'shown' : 'hidden'} fg=${fgPid} stay=${config.stay} pids=${[...claudePids.keys()]}
+    fs.appendFileSync(process.env.WOBBLE_DEBUG, `${new Date().toISOString()} ${show ? 'shown' : 'hidden'} fg=${fgPid}:${fgTag} stay=${config.stay} pids=${[...claudePids.keys()]}
 `)
   }
 }
@@ -160,8 +164,9 @@ function applyMode() {
   else foreground.start()
   updateVisibility()
 }
-foreground.on('change', pid => {
+foreground.on('change', (pid, tag) => {
   fgPid = pid
+  fgTag = tag
   updateVisibility()
 })
 
@@ -192,6 +197,8 @@ function onScreen(pos, size) {
 function fitToScreen() {
   if (!live(win) || quitting) return
   let b = win.getBounds()
+  // Scaled screens round the window size a pixel at a time; put it back exactly.
+  b = { x: b.x, y: b.y, ...sizeFor(config.scale) }
   if (!onScreen(b, b)) {
     const size = sizeFor(clamp(config.scale, MIN_SCALE, maxScale()))
     b = { ...defaultPosition(size), ...size }
@@ -208,7 +215,10 @@ function fitToScreen() {
     }
   }
   const cur = win.getBounds()
-  if (b.x !== cur.x || b.y !== cur.y || b.width !== cur.width || b.height !== cur.height) win.setBounds(b)
+  // A pixel or two off is the screen's rounding, not a real change: leave it,
+  // or every fix would trigger another 'moved' and another fix.
+  const off = (a, c) => Math.abs(a - c) > 2
+  if (b.x !== cur.x || b.y !== cur.y || off(b.width, cur.width) || off(b.height, cur.height)) win.setBounds(b)
   config.x = b.x
   config.y = b.y
   saveConfig()
@@ -362,12 +372,14 @@ ipcMain.on('drag-start', (_, p) => {
   if (!live(win)) return
   dragging = true
   const [x, y] = win.getPosition()
-  drag = { dx: p.x - x, dy: p.y - y }
+  drag = { dx: p.x - x, dy: p.y - y, size: sizeFor(config.scale) }
 })
 ipcMain.on('drag-move', (_, p) => {
   if (!live(win)) return
   if (!drag) return
-  win.setPosition(Math.round(p.x - drag.dx), Math.round(p.y - drag.dy))
+  // setBounds with the size pinned: on scaled (125%, 150%) screens setPosition
+  // rounds the size up by a pixel on every move, so a long drag made it grow.
+  win.setBounds({ x: Math.round(p.x - drag.dx), y: Math.round(p.y - drag.dy), ...drag.size })
 })
 ipcMain.on('drag-end', () => {
   drag = null

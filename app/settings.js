@@ -28,7 +28,7 @@ const PAGES = {
         state.stay
           ? '开着：切到别的软件、别的屏幕，甚至关掉 Claude Code，晃晃都一直在。要它走就点「找回与退出」里的「退出晃晃」。'
           : state.canFollow
-            ? '关着：只在 Claude Code 窗口在最前面时出现，切到别的软件就藏起来；Claude Code 全部关掉后它也退出。'
+            ? '关着：只在 Claude Code 在最前面时出现（Claude 桌面版要在 Code 页），切到 Chat 或别的软件就藏起来；Claude Code 全部关掉后它也退出。'
             : '关着：Claude Code 全部关掉后它就退出。（这个系统上没法判断哪个窗口在最前面，所以开着 Claude Code 时它会一直显示。）',
       ),
       note('不管哪种，在 Claude Code 里输入 /DA 都能把它叫到鼠标所在的屏幕。'),
