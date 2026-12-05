@@ -1,4 +1,4 @@
-# DA plugin · 晃晃
+# DA plugin · 奥德 月工 
 
 一个住在桌面上的 Live2D 小人，跟着 Claude Code 一起干活：Claude 越忙，它晃得越猛；闲下来就轻轻摇；做完了会庆祝，等你回复时会歪头看着你。
 
