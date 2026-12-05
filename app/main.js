@@ -2,6 +2,7 @@ const { app, BrowserWindow, ipcMain, screen } = require('electron')
 const fs = require('fs')
 const path = require('path')
 const { Activity } = require('./activity')
+const { Foreground, ancestors } = require('./foreground')
 
 // One buddy at a time: a second launch (every new Claude Code session tries)
 // just exits.
@@ -9,16 +10,28 @@ if (!app.requestSingleInstanceLock()) {
   app.quit()
   process.exit(0)
 }
+// Linux: many distributions block Chromium's sandbox helper; the buddy only
+// ever loads its own local files, so run without it rather than not at all.
+if (process.platform === 'linux') app.commandLine.appendSwitch('no-sandbox')
 
-// Window size at scale 1; the model fills it.
-const BASE_W = 220
+// ---- size: follows the screen the buddy is on -------------------------------
+const BASE_W = 220 // window size at scale 1; the model fills it
 const BASE_H = 250
 const MIN_SCALE = 0.5
 const SCALE_STEP = 1.1 // each ＋/－ press
-// The largest size follows the screen: at most 40% of its usable height.
-function maxScale() {
-  const h = screen.getPrimaryDisplay().workAreaSize.height
-  return Math.max(1, Math.min(2.4, (h * 0.4) / BASE_H))
+const MAX_SHARE = 0.4 // at most 40% of the screen's usable height
+const DEFAULT_SHARE = 0.2 // a first start: 20% of it
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
+function displayOf(bounds) {
+  return bounds ? screen.getDisplayMatching(bounds) : screen.getPrimaryDisplay()
+}
+function maxScale(bounds) {
+  const h = displayOf(bounds).workArea.height
+  return clamp((h * MAX_SHARE) / BASE_H, 0.6, 2.4)
+}
+function defaultScale(bounds) {
+  const h = displayOf(bounds).workArea.height
+  return clamp((h * DEFAULT_SHARE) / BASE_H, MIN_SCALE, maxScale(bounds))
 }
 
 const configFile = () => path.join(app.getPath('userData'), 'config.json')
@@ -27,11 +40,15 @@ const DEFAULT_FX = {
   sweat: true, tongue: true, smile: true, tilt: true, hop: true, // 表情
   strength: 1, speed: 1, // 晃动
 }
-let config = { scale: 1, x: null, y: null, manualLevel: null, fx: { ...DEFAULT_FX } }
+// stay: true  = 一直留在桌面 (every app, every screen, even after Claude Code closes)
+//       false = 只在 Claude Code 里 (shown while a Claude Code window is in front;
+//               leaves with the last Claude Code session)
+let config = { scale: null, x: null, y: null, stay: true, manualLevel: null, fx: { ...DEFAULT_FX } }
 try {
   config = { ...config, ...JSON.parse(fs.readFileSync(configFile(), 'utf8')) }
 } catch {}
 config.fx = { ...DEFAULT_FX, ...(config.fx || {}) }
+config.stay = config.stay !== false
 config.manualLevel = null // a fixed level never outlives a restart
 let saveTimer = null
 function saveConfig() {
@@ -47,22 +64,52 @@ function saveConfig() {
 let win = null
 let activity = null
 let liveLevel = 0
+const live = w => !!w && !w.isDestroyed()
+
+// Never let a stray error pop up a dialog on someone's desktop: note it in
+// errors.log (next to config.json) and carry on.
+process.on('uncaughtException', e => {
+  try {
+    fs.appendFileSync(path.join(app.getPath('userData'), 'errors.log'), `${new Date().toISOString()} ${e && e.stack}
+`)
+  } catch {}
+})
 
 // ---- when to show --------------------------------------------------------------
 // Only a Claude Code session launches the buddy (the plugin's session.start),
-// so normal chats never bring it up. Once up it stays put: switching windows,
-// idling or long thinking never hide it. Each launch passes the Claude Code
-// process id (--claude-pid=N); when every one of them has exited the buddy
-// leaves too, and the next Claude Code session brings it back. A launch with
-// no pid (the desktop shortcut, `npm start`) stays until 退出.
+// so normal chats never start it. Each launch passes the Claude Code process
+// id (--claude-pid=N). In 只在 Claude Code 里 mode the buddy shows while the
+// window in front belongs to one of those sessions (the Claude app, or the
+// terminal / editor it runs in) and leaves when the last of them has exited.
+// A launch with no pid (the desktop shortcut) has nothing to follow, so it
+// just stays visible.
 const PID_CHECK_MS = 3000
-const claudePids = new Set()
+const timers = []
+let quitting = false
+function quit() {
+  if (quitting) return
+  quitting = true
+  app.quit()
+}
+const SUMMON_MS = 8000 // /DA always shows it for a moment, whatever the mode
+const claudePids = new Map() // pid -> its ancestor pids (incl. itself)
 const snapshotMode = !!process.env.WOBBLE_SNAPSHOT
+const foreground = new Foreground()
+let fgPid = 0
+let summonedAt = Date.now()
+let dragging = false
 
 function addPids(argv) {
   for (const a of argv) {
     const m = /^--claude-pid=(\d+)$/.exec(a)
-    if (m && Number(m[1]) > 0) claudePids.add(Number(m[1]))
+    const pid = m ? Number(m[1]) : 0
+    if (pid > 0 && !claudePids.has(pid)) {
+      claudePids.set(pid, new Set([pid]))
+      ancestors(pid).then(ids => {
+        if (claudePids.has(pid)) claudePids.set(pid, new Set(ids))
+        updateVisibility()
+      })
+    }
   }
 }
 function alive(pid) {
@@ -75,28 +122,60 @@ function alive(pid) {
 }
 function checkPids() {
   if (!claudePids.size || snapshotMode) return
-  for (const pid of claudePids) if (!alive(pid)) claudePids.delete(pid)
-  if (!claudePids.size) app.quit()
+  for (const pid of claudePids.keys()) if (!alive(pid)) claudePids.delete(pid)
+  if (!claudePids.size && !config.stay) quit()
+}
+function claudeInFront() {
+  if (fgPid === process.pid) return true // the buddy itself
+  for (const ids of claudePids.values()) if (ids.has(fgPid)) return true
+  return false
 }
 
 function updateVisibility() {
-  if (!win || snapshotMode) return
-  // Some apps (full-screen, games) push "topmost" windows down; reassert.
-  if (!win.isAlwaysOnTop()) win.setAlwaysOnTop(true, 'floating')
-  if (win.isVisible()) return
-  win.showInactive()
+  if (!live(win) || snapshotMode || quitting) return
+  const show =
+    config.stay ||
+    process.platform !== 'win32' || // no way to tell what is in front there
+    !claudePids.size ||
+    dragging ||
+    !!settingsWin ||
+    Date.now() - summonedAt < SUMMON_MS ||
+    claudeInFront()
+  if (show) {
+    // Some apps (full-screen, games) push "topmost" windows down; reassert.
+    if (!win.isAlwaysOnTop()) win.setAlwaysOnTop(true, 'floating')
+    if (win.isVisible()) return
+    win.showInactive()
+  } else if (win.isVisible()) {
+    win.hide()
+  } else return
   if (process.env.WOBBLE_DEBUG) {
-    fs.appendFileSync(process.env.WOBBLE_DEBUG, `${new Date().toISOString()} shown bounds=${JSON.stringify(win.getBounds())}\n`)
+    fs.appendFileSync(process.env.WOBBLE_DEBUG, `${new Date().toISOString()} ${show ? 'shown' : 'hidden'} fg=${fgPid} stay=${config.stay} pids=${[...claudePids.keys()]}
+`)
   }
 }
+
+function applyMode() {
+  if (config.stay || process.platform !== 'win32') foreground.stop()
+  else foreground.start()
+  updateVisibility()
+}
+foreground.on('change', pid => {
+  fgPid = pid
+  updateVisibility()
+})
 
 function sizeFor(scale) {
   return { width: Math.round(BASE_W * scale), height: Math.round(BASE_H * scale) }
 }
 
+function cornerOf(display, size) {
+  const wa = display.workArea
+  const m = Math.round(Math.min(60, wa.width * 0.03))
+  return { x: wa.x + wa.width - size.width - m, y: wa.y + wa.height - size.height - Math.round(m * 0.7) }
+}
 function defaultPosition(size) {
-  const wa = screen.getPrimaryDisplay().workArea
-  return { x: wa.x + wa.width - size.width - 60, y: wa.y + wa.height - size.height - 40 }
+  return cornerOf(screen.getPrimaryDisplay(), size)
 }
 
 // A saved spot that no longer shows enough of the buddy (a screen unplugged,
@@ -108,10 +187,40 @@ function onScreen(pos, size) {
   return visW >= size.width * 0.5 && visH >= size.height * 0.5
 }
 
+// After a move, a screen change or a resolution change: keep the buddy on a
+// screen and no bigger than that screen allows.
+function fitToScreen() {
+  if (!live(win) || quitting) return
+  let b = win.getBounds()
+  if (!onScreen(b, b)) {
+    const size = sizeFor(clamp(config.scale, MIN_SCALE, maxScale()))
+    b = { ...defaultPosition(size), ...size }
+  }
+  const max = maxScale(b)
+  if (config.scale > max + 1e-6) {
+    config.scale = max
+    const size = sizeFor(max)
+    const wa = displayOf(b).workArea
+    b = {
+      x: clamp(Math.round(b.x + b.width / 2 - size.width / 2), wa.x, wa.x + wa.width - size.width),
+      y: clamp(b.y + b.height - size.height, wa.y, wa.y + wa.height - size.height),
+      ...size,
+    }
+  }
+  const cur = win.getBounds()
+  if (b.x !== cur.x || b.y !== cur.y || b.width !== cur.width || b.height !== cur.height) win.setBounds(b)
+  config.x = b.x
+  config.y = b.y
+  saveConfig()
+  sendSettingsState()
+}
+
 function createWindow() {
-  config.scale = Math.max(MIN_SCALE, Math.min(maxScale(), config.scale || 1))
+  const saved = config.x == null ? null : { x: config.x, y: config.y, ...sizeFor(config.scale || 1) }
+  if (!config.scale) config.scale = defaultScale(saved)
+  config.scale = clamp(config.scale, MIN_SCALE, maxScale(saved))
   const size = sizeFor(config.scale)
-  let pos = config.x == null ? defaultPosition(size) : { x: config.x, y: config.y }
+  let pos = saved ? { x: config.x, y: config.y } : defaultPosition(size)
   if (!onScreen(pos, size)) pos = defaultPosition(size)
   win = new BrowserWindow({
     ...size,
@@ -135,21 +244,18 @@ function createWindow() {
   win.setAlwaysOnTop(true, 'floating')
   win.loadFile(path.join(__dirname, 'index.html'))
   win.on('moved', () => {
-    const [x, y] = win.getPosition()
-    config.x = x
-    config.y = y
-    saveConfig()
+    if (!dragging) fitToScreen()
   })
 }
 
 function sendLevel() {
-  if (!win) return
+  if (!live(win)) return
   const lv = config.manualLevel ?? liveLevel
   win.webContents.send('level', lv)
 }
 
 function sendFx() {
-  if (win) win.webContents.send('fx', config.fx)
+  if (live(win)) win.webContents.send('fx', config.fx)
 }
 
 app.whenReady().then(() => {
@@ -162,9 +268,16 @@ app.whenReady().then(() => {
     sendLevel()
   })
   activity.start()
-  setInterval(updateVisibility, 1000)
-  setInterval(checkPids, PID_CHECK_MS)
-  app.on('before-quit', () => activity.stop())
+  applyMode()
+  timers.push(setInterval(updateVisibility, 1000), setInterval(checkPids, PID_CHECK_MS))
+  // A screen plugged in or out, or its resolution / scaling changed.
+  for (const ev of ['display-added', 'display-removed', 'display-metrics-changed']) screen.on(ev, () => setTimeout(fitToScreen, 300))
+  app.on('before-quit', () => {
+    quitting = true
+    for (const t of timers) clearInterval(t)
+    activity.stop()
+    foreground.stop()
+  })
   win.webContents.on('did-finish-load', () => {
     sendFx()
     sendLevel()
@@ -178,7 +291,7 @@ app.whenReady().then(() => {
     if (process.env.WOBBLE_FX) config.fx = { ...config.fx, ...JSON.parse(process.env.WOBBLE_FX) }
     fs.mkdirSync(snapDir, { recursive: true })
     win.webContents.on('console-message', (_e, _lvl, msg) => fs.appendFileSync(path.join(snapDir, 'console.txt'), msg + '\n'))
-    const shots = [[0, 0], [0, 1], [4, 2], [4, 3], [5, 4], [6, 5], [6, 6]]
+    const shots = [[0, 0], [0, 1], [4, 2], [4, 3], [5, 4], [5, 7], [5, 8], [6, 5], [6, 6]]
     let k = 0
     const next = () => {
       if (k >= shots.length) {
@@ -201,7 +314,7 @@ app.whenReady().then(() => {
       const sw = settingsWin
       await new Promise(r => sw.webContents.once('did-finish-load', r))
       await new Promise(r => setTimeout(r, 600))
-      const pages = [['home', ''], ['motion', "go('motion')"], ['faces', "go('faces')"], ['sway', "stack.length=1;go('sway')"], ['size', "stack.length=1;go('size')"], ['about', "stack.length=1;go('about')"]]
+      const pages = [['home', ''], ['show', "go('show')"], ['motion', "stack.length=1;go('motion')"], ['faces', "go('faces')"], ['sway', "stack.length=1;go('sway')"], ['size', "stack.length=1;go('size')"], ['about', "stack.length=1;go('about')"]]
       for (const [name, js] of pages) {
         if (js) await sw.webContents.executeJavaScript(js)
         await new Promise(r => setTimeout(r, 250))
@@ -226,6 +339,7 @@ app.on('window-all-closed', () => app.quit())
 // Every new Claude Code session (or /DA, or the shortcut) launches us again.
 app.on('second-instance', (_e, argv) => {
   addPids(argv)
+  summonedAt = Date.now()
   bringToCursorScreen()
   updateVisibility()
 })
@@ -233,38 +347,39 @@ app.on('second-instance', (_e, argv) => {
 // Summoned while sitting on another screen (or too small to notice): come to
 // the screen the mouse is on, so "I can't see it" never means "it's elsewhere".
 function bringToCursorScreen() {
-  if (!win) return
+  if (!live(win)) return
   const here = screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
   const b = win.getBounds()
   if (screen.getDisplayMatching(b).id === here.id && onScreen(b, b)) return
-  const size = sizeFor(config.scale)
-  const wa = here.workArea
-  const x = wa.x + wa.width - size.width - 60
-  const y = wa.y + wa.height - size.height - 40
-  win.setBounds({ x, y, ...size })
-  config.x = x
-  config.y = y
-  saveConfig()
+  const size = sizeFor(clamp(config.scale, MIN_SCALE, maxScale(here.workArea)))
+  win.setBounds({ ...cornerOf(here, size), ...size })
+  fitToScreen()
 }
 
 // ---- dragging: the renderer reports screen coordinates -------------------------
 let drag = null
 ipcMain.on('drag-start', (_, p) => {
+  if (!live(win)) return
+  dragging = true
   const [x, y] = win.getPosition()
   drag = { dx: p.x - x, dy: p.y - y }
 })
 ipcMain.on('drag-move', (_, p) => {
+  if (!live(win)) return
   if (!drag) return
   win.setPosition(Math.round(p.x - drag.dx), Math.round(p.y - drag.dy))
 })
 ipcMain.on('drag-end', () => {
   drag = null
+  dragging = false
+  fitToScreen() // dropped on another screen: fit that screen
 })
 
 // ---- zoom: wheel, anchored at the bottom centre --------------------------------
 function setScale(next) {
-  const scale = Math.max(MIN_SCALE, Math.min(maxScale(), next))
+  if (!live(win)) return
   const b = win.getBounds()
+  const scale = clamp(next, MIN_SCALE, maxScale(b))
   const size = sizeFor(scale)
   const cx = b.x + b.width / 2
   const bottom = b.y + b.height
@@ -299,7 +414,7 @@ const DEMO = [
 let demoIndex = -1
 function sendDemo() {
   const step = DEMO[demoIndex]
-  if (win) win.webContents.send('demo', step ? `${step[1]}（${demoIndex + 1}/${DEMO.length}）` : '')
+  if (live(win)) win.webContents.send('demo', step ? `${step[1]}（${demoIndex + 1}/${DEMO.length}）` : '')
   sendSettingsState()
 }
 function stopDemo() {
@@ -324,17 +439,20 @@ function runDemo() {
 }
 
 function sendSettingsState() {
-  if (!settingsWin) return
+  if (!live(settingsWin)) return
   settingsWin.webContents.send('settings:state', {
     fx: config.fx,
     scale: config.scale,
     scaleMin: MIN_SCALE,
-    scaleMax: maxScale(),
+    scaleMax: live(win) ? maxScale(win.getBounds()) : maxScale(),
     demo: demoIndex >= 0,
+    stay: config.stay,
+    canFollow: process.platform === 'win32',
   })
 }
 
 function openSettings() {
+  if (!live(win)) return
   if (settingsWin) {
     settingsWin.focus()
     return
@@ -392,10 +510,18 @@ ipcMain.on('settings:reset-fx', () => {
 })
 ipcMain.on('settings:scale', (_, dir) => setScale(config.scale * (dir > 0 ? SCALE_STEP : 1 / SCALE_STEP)))
 ipcMain.on('settings:home', () => {
-  const wa = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea
-  const b = win.getBounds()
-  win.setPosition(wa.x + wa.width - b.width - 60, wa.y + wa.height - b.height - 40)
+  if (!live(win)) return
+  const here = screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
+  const size = sizeFor(clamp(config.scale, MIN_SCALE, maxScale(here.workArea)))
+  win.setBounds({ ...cornerOf(here, size), ...size })
+  fitToScreen()
+})
+ipcMain.on('settings:stay', (_, on) => {
+  config.stay = !!on
+  saveConfig()
+  applyMode()
+  sendSettingsState()
 })
 ipcMain.on('settings:demo', runDemo)
-ipcMain.on('settings:quit', () => app.quit())
+ipcMain.on('settings:quit', quit)
 ipcMain.on('settings:close', () => settingsWin && settingsWin.close())

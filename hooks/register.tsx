@@ -1,6 +1,7 @@
 // DA plugin (晃晃): opens the Live2D desktop buddy (../app) with every Claude
 // Code session. The first time, it installs what the buddy needs (Electron and
-// Live2D Cubism Core) by running app/scripts/setup.js with Node.js.
+// Live2D Cubism Core) with the system's own tools: PowerShell on Windows
+// (app/scripts/setup.ps1), sh + curl on macOS and Linux (app/scripts/setup.sh).
 import type { EngineInterface, Register } from 'claude-code'
 
 type Os = 'windows' | 'macos' | 'linux'
@@ -24,7 +25,7 @@ async function ready($: EngineInterface, app: string, o: Os): Promise<boolean> {
 }
 
 // Several sessions may start at once; only one runs the setup.
-async function setup($: EngineInterface, app: string): Promise<string | undefined> {
+async function setup($: EngineInterface, app: string, o: Os): Promise<string | undefined> {
   const lock = `${app}/.setup-lock`
   if (await $.fs.exists(lock)) {
     const since = Number(await $.fs.read(lock)) || 0
@@ -33,14 +34,19 @@ async function setup($: EngineInterface, app: string): Promise<string | undefine
   await $.fs.write(lock, String(Date.now()))
   $.ui.toast('晃晃第一次启动：正在下载需要的组件（约 100MB），1～3 分钟，装好会自己出来。')
   try {
-    const r = await $.process.run(['node', 'scripts/setup.js'], { cwd: app, timeoutMs: 10 * 60 * 1000 })
+    const argv =
+      o === 'windows'
+        ? ['powershell.exe', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', `${app}/scripts/setup.ps1`]
+        : ['/bin/sh', `${app}/scripts/setup.sh`]
+    const r = await $.process.run(argv, { cwd: app, timeoutMs: 10 * 60 * 1000 })
     if (r.exitCode !== 0) {
-      const why = (r.stderr || r.stdout || '').trim().split('\n').slice(-3).join(' ')
-      return `晃晃安装失败：${why.slice(0, 400)}\n修好后输入 /DA 重试。`
+      const lines = `${r.stdout || ''}\n${r.stderr || ''}`.trim().split(/\r?\n/)
+      const why = lines.filter(l => l.includes('ERROR')).pop() || lines.slice(-2).join(' ')
+      return `晃晃安装失败：${why.slice(0, 400)}`
     }
     return undefined
   } catch (e) {
-    return `晃晃安装失败（${String(e).slice(0, 200)}）。最常见的原因是没装 Node.js：去 https://nodejs.org 装 LTS 版，再输入 /DA。`
+    return `晃晃安装失败：${String(e).slice(0, 300)}（输入 /DA 重试）`
   } finally {
     await $.fs.write(lock, '0').catch(() => {})
   }
@@ -50,18 +56,24 @@ async function launch($: EngineInterface): Promise<string | undefined> {
   const app = `${$.plugin.root}/app`
   const o = await os($)
   if (!(await ready($, app, o))) {
-    const err = await setup($, app)
+    const err = await setup($, app, o)
     if (err) return err
   }
   const env = await $.process.hookEnv()
   const pid = env.CLAUDE_PID ? [`--claude-pid=${env.CLAUDE_PID}`] : []
-  const argv =
-    o === 'windows'
-      ? ['wscript.exe', '//nologo', `${app}/launch.vbs`, ...pid]
-      : ['/bin/sh', '-c', 'nohup "$0" "$@" >/dev/null 2>&1 &', electronPath(app, o), app, ...pid]
-  const r = await $.process.run(argv, { cwd: app, timeoutMs: 15000 })
-  if (r.exitCode !== 0) return `晃晃没能启动（退出码 ${r.exitCode}）：${(r.stderr || '').slice(0, 300)}`
-  return undefined
+  if (o !== 'windows') {
+    const r = await $.process.run(['/bin/sh', '-c', 'nohup "$0" "$@" >/dev/null 2>&1 &', electronPath(app, o), app, ...pid], { cwd: app, timeoutMs: 15000 })
+    return r.exitCode === 0 ? undefined : `晃晃没能启动（退出码 ${r.exitCode}）：${(r.stderr || '').slice(0, 300)}`
+  }
+  // Windows: launch.vbs starts it with no console window; if Windows Script
+  // Host is switched off on this PC, launch.ps1 does the same with PowerShell.
+  const vbs = await $.process.run(['wscript.exe', '//nologo', `${app}/launch.vbs`, ...pid], { cwd: app, timeoutMs: 15000 }).catch(() => null)
+  if (vbs && vbs.exitCode === 0) return undefined
+  const ps = await $.process.run(
+    ['powershell.exe', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', `${app}/launch.ps1`, ...pid],
+    { cwd: app, timeoutMs: 15000 },
+  )
+  return ps.exitCode === 0 ? undefined : `晃晃没能启动：${(ps.stderr || ps.stdout || '').slice(0, 300)}`
 }
 
 export const register: Register = on => {

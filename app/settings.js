@@ -12,11 +12,26 @@ const PAGES = {
     title: '设置',
     render: () => [
       group([
+        link('显示方式', 'show'),
         link('动作效果', 'motion'),
         link('晃动', 'sway'),
         link('大小与位置', 'size'),
       ]),
       group([link('找回与退出', 'about')]),
+    ],
+  },
+  show: {
+    title: '显示方式',
+    render: () => [
+      group([switchRow('一直留在桌面', state.stay, () => settings.setStay(!state.stay))]),
+      note(
+        state.stay
+          ? '开着：切到别的软件、别的屏幕，甚至关掉 Claude Code，晃晃都一直在。要它走就点「找回与退出」里的「退出晃晃」。'
+          : state.canFollow
+            ? '关着：只在 Claude Code 窗口在最前面时出现，切到别的软件就藏起来；Claude Code 全部关掉后它也退出。'
+            : '关着：Claude Code 全部关掉后它就退出。（这个系统上没法判断哪个窗口在最前面，所以开着 Claude Code 时它会一直显示。）',
+      ),
+      note('不管哪种，在 Claude Code 里输入 /DA 都能把它叫到鼠标所在的屏幕。'),
     ],
   },
   motion: {
@@ -60,15 +75,15 @@ const PAGES = {
     title: '大小与位置',
     render: () => [
       group([row('大小', stepper())]),
-      note('每按一次放大或缩小一点；最大不超过屏幕高度的四成。'),
+      note('每按一次放大或缩小一点。最大不超过它所在屏幕高度的四成，换到小屏幕上会自动缩到合适的大小。'),
       button('回到右下角', () => settings.home()),
     ],
   },
   about: {
     title: '找回与退出',
     render: () => [
-      note('开 Claude Code 对话时晃晃自动出来，之后一直待在桌面上，切到别的程序也不会藏起来。关掉 Claude 它才跟着退出。'),
-      note('找不到它？在 Claude Code 里输入 /DA，或双击桌面上的「叫出晃晃」，它会跳到鼠标所在那块屏幕的右下角。'),
+      note('开 Claude Code 对话时晃晃会自动出来。要不要它一直留在桌面，在「显示方式」里设置。'),
+      note('找不到它？在 Claude Code 里输入 /DA，它会跳到鼠标所在那块屏幕的右下角。'),
       button('退出晃晃', () => settings.quit(), 'danger'),
       note('退出后，下次开 Claude Code 对话会自动回来。'),
     ],
@@ -99,12 +114,14 @@ function link(label, to) {
   r.addEventListener('click', () => go(to))
   return r
 }
-function toggle(label, key) {
-  const sw = el('div', 'switch' + (state.fx[key] ? ' on' : ''))
-  const r = row(label, sw)
+function switchRow(label, on, onClick) {
+  const r = row(label, el('div', 'switch' + (on ? ' on' : '')))
   r.classList.add('link')
-  r.addEventListener('click', () => settings.setFx({ [key]: !state.fx[key] }))
+  r.addEventListener('click', onClick)
   return r
+}
+function toggle(label, key) {
+  return switchRow(label, state.fx[key], () => settings.setFx({ [key]: !state.fx[key] }))
 }
 function seg(options, value, onPick) {
   const s = el('div', 'seg')

@@ -1,0 +1,94 @@
+// claude plugin test .  — the /DA flow, with the machine mocked: what the plugin
+// asks to run on a fresh install, on a ready install, and when things fail.
+import { expect, test } from 'claude-code/testing'
+
+type Run = { argv: readonly string[]; cwd?: string }
+
+function machine(on: any, opts: { platform: string; installed: boolean; failSetup?: boolean; failWscript?: boolean }) {
+  const runs: Run[] = []
+  const toasts: string[] = []
+  const files = new Map<string, string>()
+  let installed = opts.installed
+  on('session.info', () => ({ value: { platform: opts.platform } as any }))
+  on('process.hookEnv', () => ({ value: { CLAUDE_PID: '4242' } }))
+  on('command.register', () => ({ value: { command: 'DA' } }))
+  on('ui.toast', (_: any, e: any) => {
+    toasts.push(String(e.text ?? e))
+    return { value: undefined }
+  })
+  on('fs.exists', (_: any, e: { path: string }) => {
+    if (/electron(\.exe)?$|Electron$|live2dcubismcore\.min\.js$/.test(e.path)) return { value: installed }
+    return { value: files.has(e.path) }
+  })
+  on('fs.read', (_: any, e: { path: string }) => ({ value: files.get(e.path) ?? '' }))
+  on('fs.write', (_: any, e: { path: string; text: string }) => {
+    files.set(e.path, e.text)
+    return { value: undefined }
+  })
+  on('process.run', (_: any, e: { argv: readonly string[]; init?: { cwd?: string } }) => {
+    runs.push({ argv: e.argv, cwd: e.init?.cwd })
+    const cmd = e.argv.join(' ')
+    if (/setup\.(ps1|sh)/.test(cmd)) {
+      if (opts.failSetup) return { value: { exitCode: 1, stdout: '[DA setup] Downloading x\n[DA setup] ERROR: Electron could not be downloaded.', stderr: '' } }
+      installed = true
+      return { value: { exitCode: 0, stdout: '[DA setup] Done.', stderr: '' } }
+    }
+    if (e.argv[0] === 'wscript.exe' && opts.failWscript) return { value: { exitCode: 1, stdout: '', stderr: 'Windows Script Host is disabled' } }
+    return { value: { exitCode: 0, stdout: '', stderr: '' } }
+  })
+  return { runs, toasts }
+}
+
+test('Windows, first run: installs with PowerShell, then launches with the session pid', async ($, on) => {
+  const m = machine(on, { platform: 'windows', installed: false })
+  const { text } = await $.command.run({ command: 'DA' })
+  expect(text).toContain('晃晃来了')
+  expect(m.runs.length).toBe(2)
+  expect(m.runs[0].argv[0]).toBe('powershell.exe')
+  expect(m.runs[0].argv.join(' ')).toContain('scripts/setup.ps1')
+  expect(m.runs[1].argv[0]).toBe('wscript.exe')
+  expect(m.runs[1].argv.join(' ')).toContain('launch.vbs')
+  expect(m.runs[1].argv).toContain('--claude-pid=4242')
+  expect(m.toasts.length).toBe(1)
+})
+
+test('Windows, already installed: launches straight away, no setup', async ($, on) => {
+  const m = machine(on, { platform: 'windows', installed: true })
+  await $.command.run({ command: 'DA' })
+  expect(m.runs.length).toBe(1)
+  expect(m.runs[0].argv[0]).toBe('wscript.exe')
+  expect(m.toasts.length).toBe(0)
+})
+
+test('Windows Script Host switched off: falls back to launch.ps1', async ($, on) => {
+  const m = machine(on, { platform: 'windows', installed: true, failWscript: true })
+  const { text } = await $.command.run({ command: 'DA' })
+  expect(text).toContain('晃晃来了')
+  expect(m.runs[1].argv.join(' ')).toContain('launch.ps1')
+  expect(m.runs[1].argv).toContain('--claude-pid=4242')
+})
+
+test('a failed download says why, and does not launch', async ($, on) => {
+  const m = machine(on, { platform: 'windows', installed: false, failSetup: true })
+  const { text } = await $.command.run({ command: 'DA' })
+  expect(text).toContain('安装失败')
+  expect(text).toContain('ERROR: Electron could not be downloaded')
+  expect(m.runs.length).toBe(1)
+})
+
+test('macOS: installs with setup.sh and launches the app bundle', async ($, on) => {
+  const m = machine(on, { platform: 'macos', installed: false })
+  await $.command.run({ command: 'DA' })
+  expect(m.runs[0].argv.join(' ')).toContain('scripts/setup.sh')
+  expect(m.runs[1].argv[0]).toBe('/bin/sh')
+  expect(m.runs[1].argv.join(' ')).toContain('Electron.app/Contents/MacOS/Electron')
+})
+
+test('a new session registers /DA and starts the buddy', async ($, on) => {
+  const m = machine(on, { platform: 'windows', installed: true })
+  on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true } as any)
+  // the launch runs unawaited after session.start; let it settle
+  for (let i = 0; i < 20 && m.runs.length === 0; i++) await new Promise(r => setTimeout(r, 10))
+  expect(m.runs.some(r => r.argv[0] === 'wscript.exe')).toBe(true)
+})

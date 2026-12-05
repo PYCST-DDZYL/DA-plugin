@@ -5,14 +5,16 @@
 
 // Per mode (see activity.js): sway size (0..1 of each parameter's range),
 // speed (Hz), mouth opening (0..1), a held head tilt / nod, sweat, tongue.
+// smile: 0..1, the model author's own smile (eye smile + mouth form together,
+// as their VTube Studio setup drives it from one "MouthSmile" input).
 const LEVELS = [
-  { amp: 0.2, hz: 0.33, mouth: 0.08, tilt: 0, nod: 0, sweat: false, tongue: false }, // 0 闲着 · 轻轻摇
-  { amp: 0.26, hz: 0.42, mouth: 0.15, tilt: 0, nod: 0, sweat: false, tongue: false }, // 1 慢晃 · 思考
-  { amp: 0.45, hz: 0.75, mouth: 0.35, tilt: 0, nod: 0, sweat: false, tongue: false }, // 2 中晃
-  { amp: 0.68, hz: 1.2, mouth: 0.6, tilt: 0, nod: 0, sweat: true, tongue: false }, // 3 快晃
-  { amp: 0.95, hz: 1.9, mouth: 0.9, tilt: 0, nod: 0, sweat: true, tongue: true }, // 4 狂晃
-  { amp: 0.04, hz: 0.3, mouth: 0.1, tilt: 0.3, nod: 0.12, sweat: false, tongue: false }, // 5 等你回复：歪头看着你
-  { amp: 0.55, hz: 2.6, mouth: 1.0, tilt: 0, nod: 0, sweat: false, tongue: false, party: true }, // 6 做完庆祝：蹦跳
+  { amp: 0.2, hz: 0.33, mouth: 0.08, smile: 0.35, tilt: 0, nod: 0, sweat: false, tongue: false }, // 0 闲着 · 轻轻摇
+  { amp: 0.26, hz: 0.42, mouth: 0.15, smile: 0, tilt: 0, nod: 0, sweat: false, tongue: false }, // 1 慢晃 · 思考
+  { amp: 0.45, hz: 0.75, mouth: 0.35, smile: 0, tilt: 0, nod: 0, sweat: false, tongue: false }, // 2 中晃
+  { amp: 0.68, hz: 1.2, mouth: 0.6, smile: 0, tilt: 0, nod: 0, sweat: true, tongue: false }, // 3 快晃
+  { amp: 0.95, hz: 1.9, mouth: 0.9, smile: 0, tilt: 0, nod: 0, sweat: true, tongue: true }, // 4 狂晃
+  { amp: 0.1, hz: 0.4, mouth: 0.45, smile: 1, tilt: 0.42, nod: 0.1, sweat: false, tongue: false, wait: true }, // 5 等你回复：歪头笑着看你
+  { amp: 0.55, hz: 2.6, mouth: 1.0, smile: 1, tilt: 0, nod: 0, sweat: false, tongue: false, party: true }, // 6 做完庆祝：蹦跳
 ]
 
 const canvas = document.getElementById('stage')
@@ -34,6 +36,7 @@ let phase = 0
 let tilt = 0
 let nod = 0
 let mouthK = 0
+let smileK = 0
 let blinkAt = performance.now() + 2500
 let blinkT = -1
 
@@ -95,6 +98,10 @@ function lerp(a, b, k) {
     eyeR: range('ParamEyeROpen'),
     mouth: range('ParamMouthOpenY'),
     mouthForm: range('ParamMouthForm'),
+    eyeLSmile: range('ParamEyeLSmile'),
+    eyeRSmile: range('ParamEyeRSmile'),
+    browL: range('ParamBrowLY'),
+    browR: range('ParamBrowRY'),
     sweat: range('Param9'), // 水滴开关
     tongue: range('Param10'), // 吐舌
   }
@@ -127,6 +134,7 @@ function lerp(a, b, k) {
     tilt = lerp(tilt, fx.tilt ? target.tilt : 0, ease(0.05))
     nod = lerp(nod, fx.tilt ? target.nod : 0, ease(0.05))
     mouthK = lerp(mouthK, fx.mouth ? target.mouth : 0.08, ease(0.01))
+    smileK = lerp(smileK, fx.smile ? target.smile : 0, ease(0.02))
 
     const a = amp
     const s1 = Math.sin(phase)
@@ -145,8 +153,13 @@ function lerp(a, b, k) {
 
     // Mouth opens wider the busier it gets.
     if (P.mouth) set(P.mouth, P.mouth.min + (P.mouth.max - P.mouth.min) * mouthK)
-    // Always set (the model keeps last frame's values otherwise).
-    if (P.mouthForm) set(P.mouthForm, fx.smile && (target.party || level === 0) ? P.mouthForm.max : P.mouthForm.def)
+    // The smile, the way the model's author drives it: eye smile 0..1 and the
+    // mouth form from neutral up to its widest, together. Brows lift a little.
+    // (Always set: the model keeps last frame's values otherwise.)
+    const sm = smileK
+    if (P.mouthForm) set(P.mouthForm, P.mouthForm.def + (P.mouthForm.max - P.mouthForm.def) * sm)
+    for (const p of [P.eyeLSmile, P.eyeRSmile]) if (p) set(p, p.def + (p.max - p.def) * sm)
+    for (const p of [P.browL, P.browR]) if (p) set(p, p.def + (p.max - p.def) * 0.35 * sm)
     // Sweat when working hard; tongue out in a frenzy.
     if (P.sweat) set(P.sweat, fx.sweat && target.sweat ? P.sweat.max : P.sweat.min)
     if (P.tongue) set(P.tongue, fx.tongue && target.tongue ? P.tongue.max : P.tongue.min)
@@ -163,8 +176,10 @@ function lerp(a, b, k) {
         blinkAt = now + 2200 + Math.random() * 3800
       }
     }
-    if (P.eyeL) set(P.eyeL, P.eyeL.min + (P.eyeL.max - P.eyeL.min) * open)
-    if (P.eyeR) set(P.eyeR, P.eyeR.min + (P.eyeR.max - P.eyeR.min) * open)
+    // Smiling eyes narrow into crescents; keep them from opening wide at the
+    // same time, which would push the lids through each other.
+    const lid = open * (1 - 0.5 * sm)
+    for (const p of [P.eyeL, P.eyeR]) if (p) set(p, p.min + (p.max - p.min) * lid)
   })
 
   // After physics, before drawing: hold back what is switched off. The head
