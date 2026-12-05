@@ -63,11 +63,4 @@ npm test          # 跑测试
   - `renderer.js`：驱动 Live2D 模型摇晃，物理效果用的是模型作者自己做的
   - `scripts/setup.js`：第一次运行时的安装脚本
 
-## 素材与许可
 
-- 本项目代码以 **GPL-3.0** 发布，见 [LICENSE](LICENSE)。
-- 角色模型「刚的门」来自 [Xnmk029/L2D_library](https://github.com/Xnmk029/L2D_library)（GPL-3.0）。本项目只把文件改名为 `buddy.*`，模型本身和物理设置没有改动。感谢原作者。
-- pixi.js、pixi-live2d-display 为 MIT 许可，见 [app/vendor/THIRD_PARTY_NOTICES.md](app/vendor/THIRD_PARTY_NOTICES.md)。
-- **Live2D Cubism Core** 是 Live2D 公司的专有软件，**不包含在本仓库里**，安装时从 Live2D 官网下载。使用即表示你同意 [Live2D Proprietary Software License Agreement](https://www.live2d.com/eula/live2d-proprietary-software-license-agreement_en.html)。
-
-本项目是个人粉丝作品，与 Anthropic 没有任何关联，也未获其认可。Claude 和 Claude Code 是 Anthropic 的商标。
