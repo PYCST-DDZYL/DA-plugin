@@ -140,7 +140,6 @@ function updateVisibility() {
   const show =
     config.stay ||
     process.platform !== 'win32' || // no way to tell what is in front there
-    !claudePids.size ||
     dragging ||
     !!settingsWin ||
     Date.now() - summonedAt < SUMMON_MS ||
