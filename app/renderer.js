@@ -10,7 +10,7 @@
 // 做完了 keep their original mouth-only smile.
 const LEVELS = [
   { amp: 0.2, hz: 0.33, mouth: 0.08, smile: 0, tilt: 0, nod: 0, sweat: false, tongue: false }, // 0 闲着 · 轻轻摇
-  { amp: 0.26, hz: 0.42, mouth: 0.15, smile: 0, tilt: 0, nod: 0, sweat: false, tongue: false }, // 1 慢晃 · 思考
+  { amp: 0.33, hz: 0.52, mouth: 0.15, smile: 0, tilt: 0, nod: 0, sweat: false, tongue: false }, // 1 慢晃 · 思考
   { amp: 0.45, hz: 0.75, mouth: 0.35, smile: 0, tilt: 0, nod: 0, sweat: false, tongue: false }, // 2 中晃
   { amp: 0.68, hz: 1.2, mouth: 0.6, smile: 0, tilt: 0, nod: 0, sweat: true, tongue: false }, // 3 快晃
   { amp: 0.95, hz: 1.9, mouth: 0.9, smile: 0, tilt: 0, nod: 0, sweat: true, tongue: true }, // 4 狂晃
