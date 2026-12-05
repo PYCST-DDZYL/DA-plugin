@@ -69,6 +69,11 @@ buddy.onFx(next => {
   fx = { ...fx, ...next }
 })
 
+// Linear up to 0.8, then eases towards 1 without ever reaching a flat top.
+function soft(x) {
+  const m = Math.abs(x)
+  return m <= 0.8 ? x : Math.sign(x) * (0.8 + 0.2 * Math.tanh((m - 0.8) / 0.2))
+}
 function lerp(a, b, k) {
   return a + (b - a) * k
 }
@@ -157,9 +162,12 @@ function lerp(a, b, k) {
     const s3 = Math.sin(phase + 1.3)
     // A party is a happy hop: quick nods on top of the sway.
     const hop = target.party && fx.hop ? Math.abs(Math.sin(phase * 1.5)) : 0
-    if (P.angleX) set(P.angleX, P.angleX.def + P.angleX.half * a * s1)
-    if (P.angleZ) set(P.angleZ, P.angleZ.def + P.angleZ.half * (a * 0.85 * s3 + tilt))
-    if (P.angleY) set(P.angleY, P.angleY.def + P.angleY.half * (a * 0.35 * s2 + nod + hop * 0.6))
+    // 夸张 can ask for more than the head can turn. A hard clamp would hold the
+    // head at the edge and then snap back; soft() bends into the edge instead.
+    // Below 80% of the range it changes nothing.
+    if (P.angleX) set(P.angleX, P.angleX.def + P.angleX.half * soft(a * s1))
+    if (P.angleZ) set(P.angleZ, P.angleZ.def + P.angleZ.half * soft(a * 0.85 * s3 + tilt))
+    if (P.angleY) set(P.angleY, P.angleY.def + P.angleY.half * soft(a * 0.35 * s2 + nod + hop * 0.6))
     // Eyes wander with the sway; they look straight out while waiting or off.
     // (Always set: the model keeps last frame's values otherwise.)
     const roam = fx.eyes && level !== 5 ? a : 0
