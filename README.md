@@ -1,7 +1,3 @@
-<p align="center">
-  <img src=".claude-plugin/icon.png" width="160" alt="晃晃">
-</p>
-
 <h1 align="center">DA plugin · 奥德 月工</h1>
 
 <p align="center">
