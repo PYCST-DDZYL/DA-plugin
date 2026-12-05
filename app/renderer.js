@@ -65,6 +65,11 @@ let fx = {
   strength: 1, // 幅度
   speed: 1, // 速度
 }
+// Hidden (只在 Claude Code 里 mode, another app in front): stop drawing, so a
+// hidden buddy costs no CPU or GPU. The model's own update runs on the shared ticker.
+buddy.onPause(on => {
+  for (const t of [app.ticker, PIXI.Ticker.shared]) on ? t.stop() : t.start()
+})
 buddy.onFx(next => {
   fx = { ...fx, ...next }
 })

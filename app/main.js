@@ -1,12 +1,33 @@
 const { app, BrowserWindow, ipcMain, screen } = require('electron')
 const fs = require('fs')
 const path = require('path')
+const { spawn } = require('child_process')
 const { Activity } = require('./activity')
 const { Foreground, ancestors } = require('./foreground')
 
 // One buddy at a time: a second launch (every new Claude Code session tries)
-// just exits.
-if (!app.requestSingleInstanceLock()) {
+// hands its arguments to the running one and exits. It also says which version
+// it is: after a plugin update the running (older) buddy hands over to the new
+// one instead of carrying on with old code until the next reboot.
+const LOCK = {
+  version: app.getVersion(),
+  exe: process.execPath,
+  app: app.getAppPath(),
+  argv: process.argv.filter(a => a.startsWith('--claude-pid=')),
+}
+// Started by an older buddy that is handing over: wait for it to be gone.
+const afterPid = Number((/^--after-pid=(\d+)$/.exec(process.argv.find(a => a.startsWith('--after-pid=')) || '') || [])[1])
+if (afterPid) {
+  const nap = new Int32Array(new SharedArrayBuffer(4))
+  for (const end = Date.now() + 8000; Date.now() < end; Atomics.wait(nap, 0, 0, 100)) {
+    try {
+      process.kill(afterPid, 0)
+    } catch {
+      break
+    }
+  }
+}
+if (!app.requestSingleInstanceLock(LOCK)) {
   app.quit()
   process.exit(0)
 }
@@ -52,6 +73,7 @@ config.stay = config.stay !== false
 config.manualLevel = null // a fixed level never outlives a restart
 let saveTimer = null
 function saveConfig() {
+  if (process.env.WOBBLE_SNAPSHOT) return // the self-check must not touch the user's settings
   clearTimeout(saveTimer)
   saveTimer = setTimeout(() => {
     try {
@@ -81,8 +103,8 @@ process.on('uncaughtException', e => {
 // id (--claude-pid=N). In 只在 Claude Code 里 mode the buddy shows while the
 // window in front belongs to one of those sessions (the Claude app, or the
 // terminal / editor it runs in) and leaves when the last of them has exited.
-// A launch with no pid (the desktop shortcut) has nothing to follow, so it
-// just stays visible.
+// A launch with no pid (the desktop shortcut) has no session to follow: it
+// still shows on the Claude app's Code page, and stays until quit.
 const PID_CHECK_MS = 3000
 const timers = []
 let quitting = false
@@ -148,9 +170,11 @@ function updateVisibility() {
     // Some apps (full-screen, games) push "topmost" windows down; reassert.
     if (!win.isAlwaysOnTop()) win.setAlwaysOnTop(true, 'floating')
     if (win.isVisible()) return
+    win.webContents.send('pause', false)
     win.showInactive()
   } else if (win.isVisible()) {
     win.hide()
+    win.webContents.send('pause', true)
   } else return
   if (process.env.WOBBLE_DEBUG) {
     fs.appendFileSync(process.env.WOBBLE_DEBUG, `${new Date().toISOString()} ${show ? 'shown' : 'hidden'} fg=${fgPid}:${fgTag} stay=${config.stay} pids=${[...claudePids.keys()]}
@@ -368,12 +392,38 @@ app.whenReady().then(() => {
 
 app.on('window-all-closed', () => app.quit())
 // Every new Claude Code session (or /DA, or the shortcut) launches us again.
-app.on('second-instance', (_e, argv) => {
+app.on('second-instance', (_e, argv, _cwd, data) => {
+  if (data && newer(data.version, app.getVersion()) && handOver(data)) return
   addPids(argv)
   summonedAt = Date.now()
   bringToCursorScreen()
   updateVisibility()
 })
+
+function newer(a, b) {
+  const x = String(a || '').split('.').map(Number)
+  const y = String(b || '').split('.').map(Number)
+  for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0)
+  return false
+}
+// Start the newer buddy (it waits for this process to exit), passing on every
+// session we know, then leave. Settings and position are in the shared config.
+function handOver(data) {
+  if (!data.exe || !data.app || !fs.existsSync(data.exe)) return false
+  try {
+    const pids = [...claudePids.keys()].map(p => `--claude-pid=${p}`)
+    const args = [data.app, ...new Set([...pids, ...(data.argv || [])]), `--after-pid=${process.pid}`]
+    spawn(data.exe, args, { detached: true, stdio: 'ignore', windowsHide: false }).unref()
+  } catch {
+    return false
+  }
+  clearTimeout(saveTimer)
+  try {
+    fs.writeFileSync(configFile(), JSON.stringify(config, null, 2))
+  } catch {}
+  quit()
+  return true
+}
 
 // Summoned while sitting on another screen (or too small to notice): come to
 // the screen the mouse is on, so "I can't see it" never means "it's elsewhere".

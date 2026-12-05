@@ -9,4 +9,5 @@ contextBridge.exposeInMainWorld('buddy', {
   menu: () => ipcRenderer.send('menu'),
   onFx: fn => ipcRenderer.on('fx', (_, fx) => fn(fx)),
   onDemo: fn => ipcRenderer.on('demo', (_, text) => fn(text)),
+  onPause: fn => ipcRenderer.on('pause', (_, on) => fn(on)),
 })

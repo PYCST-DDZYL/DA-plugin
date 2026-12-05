@@ -19,10 +19,10 @@ public static class Fg {
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 $A = [System.Windows.Automation.AutomationElement]
 $web = New-Object System.Windows.Automation.PropertyCondition($A::AutomationIdProperty, 'RootWebArea')
-$last = ''; $lastPid = -1; $name = ''
+$last = ''; $lastPid = -1; $name = ''; $tick = 0
 while ($true) {
-  # Leave with the app that started us, even if it was killed.
-  if (-not (Get-Process -Id __PARENT__ -ErrorAction SilentlyContinue)) { exit }
+  # Leave with the app that started us, even if it was killed (checked every ~5 s).
+  if (($tick++ % 12) -eq 0 -and -not (Get-Process -Id __PARENT__ -ErrorAction SilentlyContinue)) { exit }
   $h = [Fg]::GetForegroundWindow()
   $p = 0
   [void][Fg]::GetWindowThreadProcessId($h, [ref]$p)
