@@ -5,24 +5,26 @@
 
 // Per mode (see activity.js): sway size (0..1 of each parameter's range),
 // speed (Hz), mouth opening (0..1), a held head tilt / nod, sweat, tongue.
-// smile: 0..1, the model author's own smile (eye smile + mouth form together,
-// as their VTube Studio setup drives it from one "MouthSmile" input).
+// smile: 0..1, only for 等你回复: the model author's own smile (eye smile + mouth
+// form together, as their VTube Studio setup drives it from one input). 闲着 and
+// 做完了 keep their original mouth-only smile.
 const LEVELS = [
-  { amp: 0.2, hz: 0.33, mouth: 0.08, smile: 0.35, tilt: 0, nod: 0, sweat: false, tongue: false }, // 0 闲着 · 轻轻摇
+  { amp: 0.2, hz: 0.33, mouth: 0.08, smile: 0, tilt: 0, nod: 0, sweat: false, tongue: false }, // 0 闲着 · 轻轻摇
   { amp: 0.26, hz: 0.42, mouth: 0.15, smile: 0, tilt: 0, nod: 0, sweat: false, tongue: false }, // 1 慢晃 · 思考
   { amp: 0.45, hz: 0.75, mouth: 0.35, smile: 0, tilt: 0, nod: 0, sweat: false, tongue: false }, // 2 中晃
   { amp: 0.68, hz: 1.2, mouth: 0.6, smile: 0, tilt: 0, nod: 0, sweat: true, tongue: false }, // 3 快晃
   { amp: 0.95, hz: 1.9, mouth: 0.9, smile: 0, tilt: 0, nod: 0, sweat: true, tongue: true }, // 4 狂晃
   { amp: 0.1, hz: 0.4, mouth: 0.45, smile: 1, tilt: 0.42, nod: 0.1, sweat: false, tongue: false, wait: true }, // 5 等你回复：歪头笑着看你
-  { amp: 0.55, hz: 2.6, mouth: 1.0, smile: 1, tilt: 0, nod: 0, sweat: false, tongue: false, party: true }, // 6 做完庆祝：蹦跳
+  { amp: 0.55, hz: 2.6, mouth: 1.0, smile: 0, tilt: 0, nod: 0, sweat: false, tongue: false, party: true }, // 6 做完庆祝：蹦跳
 ]
 
 const canvas = document.getElementById('stage')
 // Sharpness: draw at least at 2x and give the 2048-px texture mipmaps, so it
 // is scaled down cleanly instead of turning soft or grainy.
 const app = new PIXI.Application({
-  view: canvas,
-  resizeTo: window,
+  view: canvas, // sized by fit() below, not by Pixi's own (deferred) resizeTo
+  width: window.innerWidth,
+  height: window.innerHeight,
   backgroundAlpha: 0,
   antialias: true,
   autoDensity: true,
@@ -107,17 +109,30 @@ function lerp(a, b, k) {
   }
   const set = (p, v) => p && core.setParameterValueById(p.id, Math.max(p.min, Math.min(p.max, v)))
 
+  // The model's own size, measured once in its rest pose. Measuring again on
+  // every resize picked up the sway and made the size jump.
+  model.scale.set(1)
+  const baseW = model.width
+  const baseH = model.height
+  // Size the canvas to the window first, then place the model in it. (Relying
+  // on Pixi's resizeTo left the canvas a frame behind the window: the model was
+  // laid out for the old size and came out squashed with its bottom cut off.)
   function fit() {
-    model.scale.set(1)
-    const w = model.width
-    const h = model.height
-    const s = Math.min(app.screen.width / w, app.screen.height / h) * 0.88
+    const W = window.innerWidth
+    const H = window.innerHeight
+    if (!W || !H) return
+    app.renderer.resize(W, H)
+    const s = Math.min(W / baseW, H / baseH) * 0.88
     model.scale.set(s)
-    model.x = (app.screen.width - model.width) / 2
-    model.y = app.screen.height - model.height
+    model.x = (W - baseW * s) / 2
+    model.y = H - baseH * s
   }
   fit()
   window.addEventListener('resize', fit)
+  // Belt and braces: a resize while hidden or mid-zoom can skip the event.
+  app.ticker.add(() => {
+    if (app.screen.width !== window.innerWidth || app.screen.height !== window.innerHeight) fit()
+  })
 
   let last = performance.now()
   model.internalModel.on('afterMotionUpdate', () => {
@@ -157,7 +172,10 @@ function lerp(a, b, k) {
     // mouth form from neutral up to its widest, together. Brows lift a little.
     // (Always set: the model keeps last frame's values otherwise.)
     const sm = smileK
-    if (P.mouthForm) set(P.mouthForm, P.mouthForm.def + (P.mouthForm.max - P.mouthForm.def) * sm)
+    if (P.mouthForm) {
+      const plain = fx.smile && (target.party || level === 0) // the original smile
+      set(P.mouthForm, plain ? P.mouthForm.max : P.mouthForm.def + (P.mouthForm.max - P.mouthForm.def) * sm)
+    }
     for (const p of [P.eyeLSmile, P.eyeRSmile]) if (p) set(p, p.def + (p.max - p.def) * sm)
     for (const p of [P.browL, P.browR]) if (p) set(p, p.def + (p.max - p.def) * 0.35 * sm)
     // Sweat when working hard; tongue out in a frenzy.

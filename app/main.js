@@ -304,7 +304,7 @@ app.whenReady().then(() => {
     let k = 0
     const next = () => {
       if (k >= shots.length) {
-        return snapSettings().catch(e => {
+        return snapZoom().then(snapSettings).catch(e => {
           fs.appendFileSync(path.join(snapDir, 'console.txt'), `SNAPERR ${e && e.stack}\n`)
           app.quit()
         })
@@ -317,6 +317,28 @@ app.whenReady().then(() => {
         fs.writeFileSync(path.join(snapDir, `shot${n}_lv${lv}.png`), img.toPNG())
         next()
       }, n === 0 ? 4000 : 1100 + n * 170)
+    }
+    // Zoom hard in and out (and hop between screens), then check each frame:
+    // the model must fill the window, not sit squashed in a corner.
+    const snapZoom = async () => {
+      const wait = ms => new Promise(r => setTimeout(r, ms))
+      const displays = screen.getAllDisplays()
+      for (let r = 0; r < 10; r++) {
+        if (r === 5 && displays.length > 1) {
+          const wa = displays[1].workArea
+          win.setBounds({ x: wa.x + 200, y: wa.y + 200, ...sizeFor(config.scale) })
+          fitToScreen()
+        }
+        for (let i = 0; i < 6; i++) {
+          setScale(config.scale * (Math.random() < 0.5 ? 1.08 : 1 / 1.08) ** (1 + (i % 3)))
+          await wait(15)
+        }
+        if (r % 3 === 0) setScale(r % 2 ? MIN_SCALE : 99) // the limits
+        await wait(450)
+        const img = await win.webContents.capturePage()
+        const b = win.getBounds()
+        fs.writeFileSync(path.join(snapDir, `zoom${r}_${b.width}x${b.height}.png`), img.toPNG())
+      }
     }
     const snapSettings = async () => {
       openSettings()
