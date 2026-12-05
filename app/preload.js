@@ -1,0 +1,12 @@
+const { contextBridge, ipcRenderer } = require('electron')
+
+contextBridge.exposeInMainWorld('buddy', {
+  onLevel: fn => ipcRenderer.on('level', (_, lv) => fn(lv)),
+  dragStart: p => ipcRenderer.send('drag-start', p),
+  dragMove: p => ipcRenderer.send('drag-move', p),
+  dragEnd: () => ipcRenderer.send('drag-end'),
+  zoom: dir => ipcRenderer.send('zoom', dir),
+  menu: () => ipcRenderer.send('menu'),
+  onFx: fn => ipcRenderer.on('fx', (_, fx) => fn(fx)),
+  onDemo: fn => ipcRenderer.on('demo', (_, text) => fn(text)),
+})

@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'">
+<title>晃晃</title>
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; }
+  canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+  canvas.dragging { cursor: grabbing; }
+  #gear {
+    position: fixed; top: 6px; right: 6px; width: 26px; height: 26px; border-radius: 50%;
+    border: none; padding: 0; cursor: pointer; font-size: 15px; line-height: 26px;
+    background: rgba(25, 28, 40, .72); color: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.35);
+    opacity: 0; transition: opacity .15s;
+  }
+  body:hover #gear { opacity: .9; }
+  #gear:hover { opacity: 1; background: rgba(217, 119, 87, .95); }
+  #caption {
+    position: fixed; left: 50%; top: 4px; transform: translateX(-50%); max-width: calc(100% - 40px);
+    padding: 3px 9px; border-radius: 10px; background: rgba(25, 28, 40, .82); color: #fff;
+    font: 12px/1.4 "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis; pointer-events: none; box-shadow: 0 1px 4px rgba(0,0,0,.35);
+  }
+  #caption:empty { display: none; }
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<button id="gear" title="设置">⚙</button>
+<div id="caption"></div>
+<script src="vendor/live2dcubismcore.min.js"></script>
+<script src="vendor/pixi.min.js"></script>
+<script src="vendor/cubism4.min.js"></script>
+<script src="renderer.js"></script>
+</body>
+</html>

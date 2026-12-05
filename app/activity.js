@@ -1,0 +1,269 @@
+// Watches Claude Code's transcripts (~/.claude/projects/**/*.jsonl) and turns
+// what is appended to them into a mode for the buddy:
+//   0 IDLE   no conversation running: a gentle sway
+//   1 THINK  a turn runs but no tool has been called lately
+//   2 MEDIUM 3 FAST 4 FRENZY   tools coming in, the denser the higher
+//   5 WAIT   Claude asked the person something and waits for the answer
+//   6 PARTY  a turn that did real work just finished: a short celebration
+// The shown working level climbs and falls one step at a time, so it never
+// jumps from medium to frenzy, and frenzy is held a few seconds once reached.
+// Only appended lines are read; history is ignored.
+const fs = require('fs')
+const path = require('path')
+const os = require('os')
+const { EventEmitter } = require('events')
+
+const ROOT = path.join(os.homedir(), '.claude', 'projects')
+const TICK_MS = 200
+const HALF_LIFE_MS = 8000 // energy decay
+const STUCK_MS = 10 * 60 * 1000 // a turn with no writes this long is over
+const UP_STEP_MS = 1800 // at most one level up per this long
+const DOWN_STEP_MS = 3000 // at most one level down per this long
+const FRENZY_HOLD_MS = 5000 // frenzy, once reached, stays at least this long
+const LONG_TOOL_MS = 3000 // a shell command running longer counts as working
+const PARTY_MS = 2200
+
+const IDLE = 0
+const THINK = 1
+const FRENZY = 4
+const WAIT = 5
+const PARTY = 6
+
+// How much one call of a tool adds. Changing things weighs more than reading.
+function weight(name = '') {
+  if (/^(Edit|Write|MultiEdit|NotebookEdit)$/.test(name)) return 1.7
+  if (/^(Bash|PowerShell)$/.test(name)) return 1.5
+  if (/^(Agent|Task)$/.test(name)) return 1.5
+  if (/^(Read|Grep|Glob|LS|WebFetch|WebSearch|ToolSearch)$/.test(name)) return 0.9
+  return 1.0
+}
+const isShell = name => /^(Bash|PowerShell)$/.test(name || '')
+const isQuestion = name => /^(AskUserQuestion|ExitPlanMode)$/.test(name || '')
+
+// Energy thresholds for levels 2..4 (below the first is THINK).
+function levelForEnergy(e) {
+  if (e < 0.8) return THINK
+  if (e < 2.6) return 2
+  if (e < 5.0) return 3
+  return FRENZY
+}
+
+class Activity extends EventEmitter {
+  constructor({ root = ROOT, now = () => Date.now() } = {}) {
+    super()
+    this.root = root
+    this.now = now
+    this.offsets = new Map()
+    this.partial = new Map()
+    this.sessions = new Map() // file -> session
+    this.energy = 0
+    this.shown = IDLE // working level on screen (1..4), or IDLE
+    this.lastStep = 0
+    this.frenzySince = 0
+    this.partyUntil = 0
+    this.mode = -1
+  }
+
+  session(file) {
+    let s = this.sessions.get(file)
+    if (!s) {
+      s = { busy: false, last: 0, pending: new Map(), tools: 0, isSub: /[\\/]subagents[\\/]/.test(file) }
+      this.sessions.set(file, s)
+    }
+    return s
+  }
+
+  start() {
+    this.primeOffsets(this.root)
+    this.watch()
+    this.timer = setInterval(() => this.tick(), TICK_MS)
+    this.tick()
+  }
+
+  // A fresh install may have no transcripts folder yet, and a watcher can die
+  // (folder deleted, network drive): keep trying until one holds.
+  watch() {
+    if (this.stopped) return
+    try {
+      this.watcher = fs.watch(this.root, { recursive: true }, (_, name) => {
+        if (name && String(name).endsWith('.jsonl')) this.readNew(path.join(this.root, String(name)))
+      })
+      this.watcher.on('error', () => {
+        this.watcher?.close()
+        this.watcher = null
+        this.retry = setTimeout(() => this.watch(), 5000)
+      })
+    } catch {
+      this.watcher = null
+      this.retry = setTimeout(() => this.watch(), 5000)
+    }
+  }
+
+  stop() {
+    this.stopped = true
+    clearTimeout(this.retry)
+    this.watcher?.close()
+    clearInterval(this.timer)
+  }
+
+  primeOffsets(dir) {
+    let entries = []
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true })
+    } catch {
+      return
+    }
+    for (const e of entries) {
+      const p = path.join(dir, e.name)
+      if (e.isDirectory()) this.primeOffsets(p)
+      else if (e.name.endsWith('.jsonl')) {
+        try {
+          this.offsets.set(p, fs.statSync(p).size)
+        } catch {}
+      }
+    }
+  }
+
+  readNew(file) {
+    let size
+    try {
+      size = fs.statSync(file).size
+    } catch {
+      return
+    }
+    const from = this.offsets.get(file) ?? 0 // a new file is read from its start
+    if (size < from) this.offsets.set(file, 0) // truncated or replaced
+    if (size <= (this.offsets.get(file) ?? 0)) return
+    const start = this.offsets.get(file) ?? 0
+    let text = ''
+    try {
+      const fd = fs.openSync(file, 'r')
+      const buf = Buffer.alloc(Math.min(size - start, 8 * 1024 * 1024))
+      const n = fs.readSync(fd, buf, 0, buf.length, start)
+      fs.closeSync(fd)
+      text = buf.subarray(0, n).toString('utf8')
+      this.offsets.set(file, start + n)
+    } catch {
+      return
+    }
+    const lines = ((this.partial.get(file) ?? '') + text).split('\n')
+    this.partial.set(file, lines.pop() ?? '')
+    for (const line of lines) this.onLine(file, line)
+  }
+
+  onLine(file, line) {
+    if (!line.trim()) return
+    let d
+    try {
+      d = JSON.parse(line)
+    } catch {
+      return
+    }
+    const m = d && d.message
+    if (!m || (d.type !== 'user' && d.type !== 'assistant')) return
+    const s = this.session(file)
+    const t = this.now()
+    this.emit('activity')
+    const content = Array.isArray(m.content) ? m.content : []
+
+    if (d.type === 'user') {
+      // Esc / stop: "[Request interrupted by user]" ends the turn, with no end_turn.
+      if (content.some(c => c && c.type === 'text' && /^\[Request interrupted by user/.test(c.text || ''))) {
+        s.busy = false
+        s.pending.clear()
+        s.tools = 0
+        s.last = t
+        return
+      }
+      const results = content.filter(c => c && c.type === 'tool_result')
+      for (const r of results) s.pending.delete(r.tool_use_id)
+      if (typeof m.content === 'string' && !d.isMeta) {
+        // A new prompt: a turn starts.
+        if (!s.busy) s.tools = 0
+        this.energy = Math.max(this.energy, 1.0)
+      }
+      s.busy = true
+      s.last = t
+    } else {
+      s.busy = true
+      s.last = t
+      const uses = content.filter(c => c && c.type === 'tool_use')
+      for (const u of uses) {
+        s.pending.set(u.id, { name: u.name, at: t })
+        s.tools += 1
+        if (!isQuestion(u.name)) this.energy = Math.min(10, this.energy + weight(u.name))
+      }
+      if (!uses.length) this.energy = Math.min(10, this.energy + 0.12) // writing / thinking
+      if (m.stop_reason === 'end_turn' || m.stop_reason === 'stop_sequence') {
+        s.busy = false
+        s.pending.clear()
+        if (!s.isSub && s.tools > 0) this.partyUntil = t + PARTY_MS
+        s.tools = 0
+      }
+    }
+  }
+
+  tick() {
+    const t = this.now()
+    this.energy *= Math.pow(0.5, TICK_MS / HALF_LIFE_MS)
+    if (this.energy < 0.01) this.energy = 0
+
+    let busy = false
+    let waiting = false
+    let longShell = false
+    for (const [file, s] of this.sessions) {
+      if (s.busy && t - s.last > STUCK_MS) {
+        s.busy = false
+        s.pending.clear()
+      }
+      if (!s.busy) {
+        // Forget sessions quiet for an hour, so a buddy left running for days stays small.
+        if (t - s.last > 60 * 60 * 1000) {
+          this.sessions.delete(file)
+          this.partial.delete(file)
+        }
+        continue
+      }
+      const pend = [...s.pending.values()]
+      if (pend.some(p => isQuestion(p.name))) waiting = true
+      else busy = true
+      if (pend.some(p => isShell(p.name) && t - p.at > LONG_TOOL_MS)) longShell = true
+    }
+
+    // Working level, one step at a time.
+    if (busy) {
+      let target = levelForEnergy(this.energy)
+      if (longShell && target < 2) target = 2 // a long command is work, not musing
+      let cur = this.shown < THINK ? THINK : this.shown
+      if (this.shown < THINK) this.lastStep = t
+      if (target > cur && t - this.lastStep >= UP_STEP_MS) {
+        cur += 1
+        this.lastStep = t
+      } else if (target < cur && t - this.lastStep >= DOWN_STEP_MS) {
+        if (!(cur === FRENZY && t - this.frenzySince < FRENZY_HOLD_MS)) {
+          cur -= 1
+          this.lastStep = t
+        }
+      }
+      if (cur === FRENZY && this.shown !== FRENZY) this.frenzySince = t
+      this.shown = cur
+    } else {
+      this.shown = IDLE
+      this.energy = Math.min(this.energy, 1)
+    }
+
+    let mode
+    if (busy) mode = this.shown
+    else if (waiting) mode = WAIT
+    else if (t < this.partyUntil) mode = PARTY
+    else mode = IDLE
+    if (busy) this.partyUntil = 0
+
+    if (mode !== this.mode) {
+      this.mode = mode
+      this.emit('level', mode)
+    }
+  }
+}
+
+module.exports = { Activity, IDLE, THINK, FRENZY, WAIT, PARTY }

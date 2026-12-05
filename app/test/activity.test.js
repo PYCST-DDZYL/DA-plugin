@@ -1,0 +1,184 @@
+// node test/activity.test.js — drives activity.js on a fake clock.
+const assert = require('assert')
+const path = require('path')
+const { Activity } = require(path.join(__dirname, '..', 'activity.js'))
+
+function harness() {
+  let t = 1_000_000
+  const a = new Activity({ now: () => t })
+  const modes = []
+  a.on('level', m => modes.push({ t, m }))
+  const run = ms => {
+    for (let i = 0; i < ms / 200; i++) {
+      t += 200
+      a.tick()
+    }
+  }
+  let id = 0
+  const F = 'C:/x/projects/p/s.jsonl'
+  const line = (o, file = F) => a.onLine(file, JSON.stringify(o))
+  const prompt = (file) => line({ type: 'user', message: { role: 'user', content: 'do it' } }, file)
+  const tool = (name, file) => {
+    const tid = 't' + ++id
+    line({ type: 'assistant', message: { role: 'assistant', stop_reason: 'tool_use', content: [{ type: 'tool_use', id: tid, name }] } }, file)
+    return tid
+  }
+  const result = (tid, file) => line({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: tid }] } }, file)
+  const call = (name, file) => result(tool(name, file), file)
+  const end = file => line({ type: 'assistant', message: { role: 'assistant', stop_reason: 'end_turn', content: [{ type: 'text' }] } }, file)
+  return { a, run, modes, prompt, tool, result, call, end, now: () => t, mode: () => a.mode }
+}
+
+const steps = modes => {
+  for (let i = 1; i < modes.length; i++) {
+    const p = modes[i - 1].m
+    const c = modes[i].m
+    if (p >= 1 && p <= 4 && c >= 1 && c <= 4) assert(Math.abs(c - p) === 1, `jumped ${p}->${c}`)
+  }
+}
+
+let n = 0
+function test(name, fn) {
+  fn()
+  n++
+  console.log('ok', name)
+}
+
+test('idle when nothing runs', () => {
+  const h = harness()
+  h.run(3000)
+  assert.strictEqual(h.mode(), 0)
+})
+
+test('a prompt starts in thinking, then climbs with reads, never jumping', () => {
+  const h = harness()
+  h.prompt()
+  h.run(400)
+  assert.strictEqual(h.mode(), 1)
+  for (let i = 0; i < 6; i++) {
+    h.call('Read')
+    h.run(3000)
+  }
+  assert(h.mode() >= 2 && h.mode() <= 3, 'reads reach medium/fast, got ' + h.mode())
+  steps(h.modes)
+})
+
+test('steady editing reaches frenzy step by step and holds it', () => {
+  const h = harness()
+  h.prompt()
+  const seen = []
+  for (let i = 0; i < 14; i++) {
+    h.call(i % 2 ? 'Edit' : 'Bash')
+    h.run(3000)
+    seen.push(h.mode())
+  }
+  assert(seen.includes(4), 'reached frenzy: ' + seen.join(','))
+  steps(h.modes)
+  // Frenzy lasts more than a moment.
+  const f = h.modes.findIndex(x => x.m === 4)
+  const after = h.modes[f + 1]
+  assert(!after || after.t - h.modes[f].t >= 5000, 'frenzy held >= 5 s')
+  // Then calm down gradually when work stops (thinking).
+  h.run(40000)
+  assert.strictEqual(h.mode(), 1)
+  steps(h.modes)
+})
+
+test('a long shell command keeps it at least at medium', () => {
+  const h = harness()
+  h.prompt()
+  h.run(20000)
+  assert.strictEqual(h.mode(), 1)
+  h.tool('Bash') // runs, no result yet
+  h.run(15000)
+  assert(h.mode() >= 2, 'long command counts as work, got ' + h.mode())
+})
+
+test('waiting on the person, then back to work', () => {
+  const h = harness()
+  h.prompt()
+  h.call('Edit')
+  h.run(2000)
+  const q = h.tool('AskUserQuestion')
+  h.run(1000)
+  assert.strictEqual(h.mode(), 5)
+  h.run(60000)
+  assert.strictEqual(h.mode(), 5, 'still waiting after a minute')
+  h.result(q)
+  h.run(400)
+  assert(h.mode() >= 1 && h.mode() <= 4)
+})
+
+test('a finished turn with work celebrates, then idles', () => {
+  const h = harness()
+  h.prompt()
+  h.call('Edit')
+  h.run(2000)
+  h.end()
+  h.run(400)
+  assert.strictEqual(h.mode(), 6)
+  h.run(3000)
+  assert.strictEqual(h.mode(), 0)
+})
+
+test('a plain chat answer does not celebrate', () => {
+  const h = harness()
+  h.prompt()
+  h.run(1000)
+  h.end()
+  h.run(400)
+  assert.strictEqual(h.mode(), 0)
+})
+
+test('a subagent finishing does not celebrate or stop the main turn', () => {
+  const h = harness()
+  const SUB = 'C:/x/projects/p/s/subagents/agent-1.jsonl'
+  h.prompt()
+  h.call('Agent')
+  h.prompt(SUB)
+  h.call('Read', SUB)
+  h.end(SUB)
+  h.run(400)
+  assert(h.mode() >= 1 && h.mode() <= 4, 'main turn still working, got ' + h.mode())
+})
+
+test('a turn that never ends is dropped after 10 minutes', () => {
+  const h = harness()
+  h.prompt()
+  h.run(11 * 60 * 1000)
+  assert.strictEqual(h.mode(), 0)
+})
+
+test('pressing Esc (interrupt) stops at once, without a party', () => {
+  const h = harness()
+  h.prompt()
+  for (let i = 0; i < 4; i++) h.call('Edit')
+  h.tool('Bash')
+  h.run(2000)
+  assert(h.mode() >= 1)
+  h.a.onLine('C:/x/projects/p/s.jsonl', JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: '[Request interrupted by user for tool use]' }] } }))
+  h.run(400)
+  assert.strictEqual(h.mode(), 0)
+})
+
+test('no transcripts folder yet: starts fine and keeps retrying', () => {
+  const fs = require('fs')
+  const os = require('os')
+  const root = path.join(os.tmpdir(), 'da-missing-' + process.pid)
+  fs.rmSync(root, { recursive: true, force: true })
+  const a = new Activity({ root })
+  a.start()
+  assert.strictEqual(a.watcher, null)
+  assert(a.retry, 'a retry is scheduled')
+  a.stop()
+})
+
+test('long-quiet sessions are forgotten', () => {
+  const h = harness()
+  h.prompt()
+  h.end()
+  h.run(61 * 60 * 1000)
+  assert.strictEqual(h.a.sessions.size, 0)
+})
+
+console.log(`${n} passed`)

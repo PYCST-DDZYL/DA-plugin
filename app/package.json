@@ -1,0 +1,14 @@
+{
+  "name": "da-plugin-buddy",
+  "productName": "晃晃",
+  "version": "1.0.0",
+  "description": "A Live2D desktop buddy that sways harder the busier Claude Code is",
+  "main": "main.js",
+  "license": "GPL-3.0-only",
+  "private": true,
+  "scripts": {
+    "setup": "node scripts/setup.js",
+    "start": "electron .",
+    "test": "node test/activity.test.js"
+  }
+}
