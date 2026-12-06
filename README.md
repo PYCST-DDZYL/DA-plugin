@@ -1,7 +1,7 @@
 <h1 align="center">DA plugin · 奥德 月工</h1>
 
 <p align="center">
-  一个住在桌面上的 Live2D 小人「晃晃」，跟着 Claude Code 一起干活。<br>
+  一个住在桌面上的 Live2D 小人「DA」，跟着 Claude Code 一起干活。<br>
   Claude 越忙，它晃得越猛；闲下来轻轻摇；做完了庆祝；等你回复时歪头看着你。
 </p>
 
