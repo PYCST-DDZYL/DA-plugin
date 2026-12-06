@@ -160,6 +160,7 @@ function addPids(argv) {
     const m = /^--claude-pid=(\d+)$/.exec(a)
     const pid = m ? Number(m[1]) : 0
     if (pid > 0 && !claudePids.has(pid)) {
+      hadSessions = true
       claudePids.set(pid, new Set([pid]))
       ancestors(pid).then(ids => {
         if (claudePids.has(pid)) claudePids.set(pid, new Set(ids))
@@ -176,10 +177,14 @@ function alive(pid) {
     return e.code === 'EPERM' // exists, but not ours to signal
   }
 }
+// Leave once every session we followed has ended, unless 一直留在桌面 is on.
+// Also covers switching it off after Claude Code was closed (once the settings
+// window is shut). A launch that never had a session (the shortcut) stays.
+let hadSessions = false
 function checkPids() {
-  if (!claudePids.size || snapshotMode) return
+  if (snapshotMode) return
   for (const pid of claudePids.keys()) if (!alive(pid)) claudePids.delete(pid)
-  if (!claudePids.size && !config.stay) quit()
+  if (hadSessions && !claudePids.size && !config.stay && !settingsWin) quit()
 }
 function claudeInFront() {
   if (fgPid === process.pid) return true // the buddy itself
