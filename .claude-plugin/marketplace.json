@@ -1,12 +1,12 @@
 {
   "name": "da-plugin",
   "owner": { "name": "PYCST-DDZYL", "url": "https://github.com/PYCST-DDZYL" },
-  "description": "DA plugin: 晃晃, a Live2D desktop buddy for Claude Code",
+  "description": "DA plugin: DA, a Live2D desktop buddy for Claude Code",
   "plugins": [
     {
       "name": "da-plugin",
       "source": "./",
-      "description": "A Live2D desktop buddy that sways harder the busier Claude Code is. Type /DA to call it.",
+      "description": "A Live2D desktop buddy that sways harder the busier Claude Code is. Type /DA (or /da) to call it.",
       "author": { "name": "PYCST-DDZYL" }
     }
   ]

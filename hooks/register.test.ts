@@ -11,7 +11,11 @@ function machine(on: any, opts: { platform: string; installed: boolean; failSetu
   let installed = opts.installed
   on('session.info', () => ({ value: { platform: opts.platform } as any }))
   on('process.hookEnv', () => ({ value: { CLAUDE_PID: '4242', ...(opts.configDir ? { CLAUDE_CONFIG_DIR: opts.configDir } : {}) } }))
-  on('command.register', () => ({ value: { command: 'DA' } }))
+  const specs: any[] = []
+  on('command.register', (_: any, e: any) => {
+    specs.push(e)
+    return { value: { command: 'DA' } }
+  })
   on('ui.toast', (_: any, e: any) => {
     toasts.push(String(e.text ?? e))
     return { value: undefined }
@@ -36,13 +40,13 @@ function machine(on: any, opts: { platform: string; installed: boolean; failSetu
     if (e.argv[0] === 'wscript.exe' && opts.failWscript) return { value: { exitCode: 1, stdout: '', stderr: 'Windows Script Host is disabled' } }
     return { value: { exitCode: 0, stdout: '', stderr: '' } }
   })
-  return { runs, toasts }
+  return { runs, toasts, specs }
 }
 
 test('Windows, first run: installs with PowerShell, then launches with the session pid', async ($, on) => {
   const m = machine(on, { platform: 'windows', installed: false })
   const { text } = await $.command.run({ command: 'DA' })
-  expect(text).toContain('晃晃来了')
+  expect(text).toContain('DA 来了')
   expect(m.runs.length).toBe(2)
   expect(m.runs[0].argv[0]).toBe('powershell.exe')
   expect(m.runs[0].argv.join(' ')).toContain('scripts/setup.ps1')
@@ -76,7 +80,7 @@ test('without CLAUDE_CONFIG_DIR no folder is passed', async ($, on) => {
 test('Windows Script Host switched off: falls back to launch.ps1', async ($, on) => {
   const m = machine(on, { platform: 'windows', installed: true, failWscript: true })
   const { text } = await $.command.run({ command: 'DA' })
-  expect(text).toContain('晃晃来了')
+  expect(text).toContain('DA 来了')
   expect(m.runs[1].argv.join(' ')).toContain('launch.ps1')
   expect(m.runs[1].argv).toContain('--claude-pid=4242')
 })
@@ -99,9 +103,12 @@ test('macOS: installs with setup.sh and launches the app bundle', async ($, on) 
 
 test('a new session registers /DA and starts the buddy', async ($, on) => {
   const m = machine(on, { platform: 'windows', installed: true })
+  const specs = m.specs
   on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true } as any)
   // the launch runs unawaited after session.start; let it settle
   for (let i = 0; i < 20 && m.runs.length === 0; i++) await new Promise(r => setTimeout(r, 10))
   expect(m.runs.some(r => r.argv[0] === 'wscript.exe')).toBe(true)
+  expect(specs[0].name).toBe('DA')
 })
+

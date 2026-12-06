@@ -224,7 +224,7 @@ function lerp(a, b, k) {
   document.body.style.background = 'rgba(200,40,40,.85)'
   document.body.style.color = '#fff'
   document.body.style.font = '12px sans-serif'
-  document.body.textContent = '晃晃加载失败：' + (e && e.message ? e.message : e)
+  document.body.textContent = 'DA 加载失败：' + (e && e.message ? e.message : e)
   console.error(e)
 })
 

@@ -25,7 +25,7 @@ const PAGES = {
       group([switchRow('一直留在桌面', state.stay, () => settings.setStay(!state.stay))]),
       note(
         state.stay
-          ? '开着：切到别的软件、别的屏幕，甚至关掉 Claude Code，晃晃都一直在。要它走就点「找回与退出」里的「退出晃晃」。'
+          ? '开着：切到别的软件、别的屏幕，甚至关掉 Claude Code，DA 都一直在。要它走就点「找回与退出」里的「退出 DA」。'
           : state.canFollow
             ? '关着：只在 Claude Code 在最前面时出现（Claude 桌面版要在 Code 页），切到 Chat 或别的软件就藏起来；Claude Code 全部关掉后它也退出。'
             : '关着：Claude Code 全部关掉后它就退出。（这个系统上没法判断哪个窗口在最前面，所以开着 Claude Code 时它会一直显示。）',
@@ -44,9 +44,9 @@ const PAGES = {
   about: {
     title: '找回与退出',
     render: () => [
-      note('开 Claude Code 对话时晃晃会自动出来。要不要它一直留在桌面，在「显示方式」里设置。'),
+      note('开 Claude Code 对话时 DA 会自动出来。要不要它一直留在桌面，在「显示方式」里设置。'),
       note('找不到它？在 Claude Code 里输入 /DA，它会跳到鼠标所在那块屏幕的右下角。'),
-      button('退出晃晃', () => settings.quit(), 'danger'),
+      button('退出 DA', () => settings.quit(), 'danger'),
       note('退出后，下次开 Claude Code 对话会自动回来。'),
     ],
   },
