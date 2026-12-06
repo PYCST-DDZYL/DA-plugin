@@ -13,9 +13,9 @@ const PAGES = {
     render: () => [
       group([
         link('显示方式', 'show'),
-        link('晃动', 'sway'),
         link('大小与位置', 'size'),
       ]),
+      button(state.demo ? '停止试晃' : '试晃一遍（7 个状态，约半分钟）', () => settings.demo()),
       group([link('找回与退出', 'about')]),
     ],
   },
@@ -31,17 +31,6 @@ const PAGES = {
             : '关着：Claude Code 全部关掉后它就退出。（这个系统上没法判断哪个窗口在最前面，所以开着 Claude Code 时它会一直显示。）',
       ),
       note('不管哪种，在 Claude Code 里输入 /DA 都能把它叫到鼠标所在的屏幕。'),
-    ],
-  },
-  sway: {
-    title: '晃动',
-    render: () => [
-      group([
-        row('幅度', seg([['温柔', 0.55], ['正常', 1], ['夸张', 1.3]], state.fx.strength, v => settings.setFx({ strength: v }))),
-        row('速度', seg([['慢', 0.7], ['正常', 1], ['快', 1.35]], state.fx.speed, v => settings.setFx({ speed: v }))),
-      ]),
-      button(state.demo ? '停止试晃' : '试晃一遍（7 个状态，约半分钟）', () => settings.demo()),
-      note('试晃时小人头上会写着当前是哪个状态。'),
     ],
   },
   size: {
@@ -92,15 +81,6 @@ function switchRow(label, on, onClick) {
   r.classList.add('link')
   r.addEventListener('click', onClick)
   return r
-}
-function seg(options, value, onPick) {
-  const s = el('div', 'seg')
-  for (const [label, v] of options) {
-    const b = el('button', v === value ? 'on' : '', label)
-    b.addEventListener('click', () => onPick(v))
-    s.appendChild(b)
-  }
-  return s
 }
 function stepper() {
   const s = el('div', 'stepper')

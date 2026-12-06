@@ -77,10 +77,8 @@ let config = { scale: null, x: null, y: null, stay: true, manualLevel: null, fx:
 try {
   config = { ...config, ...JSON.parse(fs.readFileSync(configFile(), 'utf8')) }
 } catch {}
-// Only 幅度 and 速度 are settings now: every motion and face is always on.
-const saved = config.fx || {}
+// The motion is not adjustable: every effect on, at its normal strength and speed.
 config.fx = { ...DEFAULT_FX }
-for (const k of ['strength', 'speed']) if (typeof saved[k] === 'number') config.fx[k] = saved[k]
 config.stay = config.stay !== false
 config.manualLevel = null // a fixed level never outlives a restart
 let saveTimer = null
@@ -409,7 +407,7 @@ app.whenReady().then(() => {
       const sw = settingsWin
       await new Promise(r => sw.webContents.once('did-finish-load', r))
       await new Promise(r => setTimeout(r, 600))
-      const pages = [['home', ''], ['show', "go('show')"], ['sway', "stack.length=1;go('sway')"], ['size', "stack.length=1;go('size')"], ['about', "stack.length=1;go('about')"]]
+      const pages = [['home', ''], ['show', "go('show')"], ['size', "stack.length=1;go('size')"], ['about', "stack.length=1;go('about')"]]
       for (const [name, js] of pages) {
         if (js) await sw.webContents.executeJavaScript(js)
         await new Promise(r => setTimeout(r, 250))
@@ -617,12 +615,6 @@ function openSettings() {
 
 ipcMain.on('menu', openSettings)
 ipcMain.on('settings:ready', sendSettingsState)
-ipcMain.on('settings:fx', (_, patch) => {
-  for (const k of ['strength', 'speed']) if (typeof patch?.[k] === 'number') config.fx[k] = patch[k]
-  saveConfig()
-  sendFx()
-  sendSettingsState()
-})
 ipcMain.on('settings:scale', (_, dir) => setScale(config.scale * (dir > 0 ? SCALE_STEP : 1 / SCALE_STEP)))
 ipcMain.on('settings:home', () => {
   if (!live(win)) return
