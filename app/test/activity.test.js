@@ -38,10 +38,9 @@ const steps = modes => {
 }
 
 let n = 0
+const queue = []
 function test(name, fn) {
-  fn()
-  n++
-  console.log('ok', name)
+  queue.push([name, fn])
 }
 
 test('idle when nothing runs', () => {
@@ -168,9 +167,33 @@ test('no transcripts folder yet: starts fine and keeps retrying', () => {
   fs.rmSync(root, { recursive: true, force: true })
   const a = new Activity({ root })
   a.start()
-  assert.strictEqual(a.watcher, null)
-  assert(a.retry, 'a retry is scheduled')
+  const w = a.roots.get(path.resolve(root))
+  assert.strictEqual(w.watcher, null)
+  assert(w.retry, 'a retry is scheduled')
   a.stop()
+})
+
+test('a second transcripts folder (CLAUDE_CONFIG_DIR) is followed too', async () => {
+  const fs = require('fs')
+  const os = require('os')
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'da-roots-'))
+  const one = path.join(base, 'one')
+  const two = path.join(base, 'two', 'p')
+  fs.mkdirSync(one, { recursive: true })
+  fs.mkdirSync(two, { recursive: true })
+  const a = new Activity({ root: one })
+  a.start()
+  a.addRoot(path.join(base, 'two'))
+  a.addRoot(path.join(base, 'two')) // twice: still one watcher
+  assert.strictEqual(a.roots.size, 2)
+  const seen = []
+  const orig = a.readNew.bind(a)
+  a.readNew = f => (seen.push(f), orig(f))
+  fs.writeFileSync(path.join(two, 's.jsonl'), '{}\n')
+  for (let i = 0; i < 40 && !seen.length; i++) await new Promise(r => setTimeout(r, 50))
+  a.stop()
+  fs.rmSync(base, { recursive: true, force: true })
+  assert(seen.some(f => f.endsWith('s.jsonl')), 'a write in the second folder is read')
 })
 
 test('long-quiet sessions are forgotten', () => {
@@ -181,4 +204,14 @@ test('long-quiet sessions are forgotten', () => {
   assert.strictEqual(h.a.sessions.size, 0)
 })
 
-console.log(`${n} passed`)
+;(async () => {
+  for (const [name, fn] of queue) {
+    await fn()
+    n++
+    console.log('ok', name)
+  }
+  console.log(`${n} passed`)
+})().catch(e => {
+  console.error(e)
+  process.exit(1)
+})

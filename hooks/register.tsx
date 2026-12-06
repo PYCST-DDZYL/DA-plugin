@@ -61,6 +61,8 @@ async function launch($: EngineInterface): Promise<string | undefined> {
   }
   const env = await $.process.hookEnv()
   const pid = env.CLAUDE_PID ? [`--claude-pid=${env.CLAUDE_PID}`] : []
+  // A session with its own config folder writes its transcripts there.
+  if (env.CLAUDE_CONFIG_DIR) pid.push(`--claude-dir=${env.CLAUDE_CONFIG_DIR}`)
   if (o !== 'windows') {
     const r = await $.process.run(['/bin/sh', '-c', 'nohup "$0" "$@" >/dev/null 2>&1 &', electronPath(app, o), app, ...pid], { cwd: app, timeoutMs: 15000 })
     return r.exitCode === 0 ? undefined : `晃晃没能启动（退出码 ${r.exitCode}）：${(r.stderr || '').slice(0, 300)}`

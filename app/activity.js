@@ -13,7 +13,8 @@ const path = require('path')
 const os = require('os')
 const { EventEmitter } = require('events')
 
-const ROOT = path.join(os.homedir(), '.claude', 'projects')
+// Claude Code keeps its data in ~/.claude, or wherever CLAUDE_CONFIG_DIR points.
+const ROOT = path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), 'projects')
 const TICK_MS = 200
 const HALF_LIFE_MS = 8000 // energy decay
 const STUCK_MS = 10 * 60 * 1000 // a turn with no writes this long is over
@@ -51,6 +52,7 @@ function levelForEnergy(e) {
 class Activity extends EventEmitter {
   constructor({ root = ROOT, now = () => Date.now() } = {}) {
     super()
+    this.roots = new Map() // transcripts folder -> { watcher, retry }
     this.root = root
     this.now = now
     this.offsets = new Map()
@@ -74,35 +76,47 @@ class Activity extends EventEmitter {
   }
 
   start() {
-    this.primeOffsets(this.root)
-    this.watch()
+    this.addRoot(this.root)
     this.timer = setInterval(() => this.tick(), TICK_MS)
     this.tick()
   }
 
+  // Also follow another transcripts folder (a session run with its own
+  // CLAUDE_CONFIG_DIR). Adding one already followed does nothing.
+  addRoot(root) {
+    root = path.resolve(root)
+    if (this.stopped || this.roots.has(root)) return
+    const w = { watcher: null, retry: null }
+    this.roots.set(root, w)
+    this.primeOffsets(root)
+    this.watch(root, w)
+  }
+
   // A fresh install may have no transcripts folder yet, and a watcher can die
   // (folder deleted, network drive): keep trying until one holds.
-  watch() {
+  watch(root, w) {
     if (this.stopped) return
+    const again = () => {
+      w.watcher?.close()
+      w.watcher = null
+      w.retry = setTimeout(() => this.watch(root, w), 5000)
+    }
     try {
-      this.watcher = fs.watch(this.root, { recursive: true }, (_, name) => {
-        if (name && String(name).endsWith('.jsonl')) this.readNew(path.join(this.root, String(name)))
+      w.watcher = fs.watch(root, { recursive: true }, (_, name) => {
+        if (name && String(name).endsWith('.jsonl')) this.readNew(path.join(root, String(name)))
       })
-      this.watcher.on('error', () => {
-        this.watcher?.close()
-        this.watcher = null
-        this.retry = setTimeout(() => this.watch(), 5000)
-      })
+      w.watcher.on('error', again)
     } catch {
-      this.watcher = null
-      this.retry = setTimeout(() => this.watch(), 5000)
+      again()
     }
   }
 
   stop() {
     this.stopped = true
-    clearTimeout(this.retry)
-    this.watcher?.close()
+    for (const w of this.roots.values()) {
+      clearTimeout(w.retry)
+      w.watcher?.close()
+    }
     clearInterval(this.timer)
   }
 

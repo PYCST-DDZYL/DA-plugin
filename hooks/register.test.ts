@@ -4,13 +4,13 @@ import { expect, test } from 'claude-code/testing'
 
 type Run = { argv: readonly string[]; cwd?: string }
 
-function machine(on: any, opts: { platform: string; installed: boolean; failSetup?: boolean; failWscript?: boolean }) {
+function machine(on: any, opts: { platform: string; installed: boolean; failSetup?: boolean; failWscript?: boolean; configDir?: string }) {
   const runs: Run[] = []
   const toasts: string[] = []
   const files = new Map<string, string>()
   let installed = opts.installed
   on('session.info', () => ({ value: { platform: opts.platform } as any }))
-  on('process.hookEnv', () => ({ value: { CLAUDE_PID: '4242' } }))
+  on('process.hookEnv', () => ({ value: { CLAUDE_PID: '4242', ...(opts.configDir ? { CLAUDE_CONFIG_DIR: opts.configDir } : {}) } }))
   on('command.register', () => ({ value: { command: 'DA' } }))
   on('ui.toast', (_: any, e: any) => {
     toasts.push(String(e.text ?? e))
@@ -58,6 +58,19 @@ test('Windows, already installed: launches straight away, no setup', async ($, o
   expect(m.runs.length).toBe(1)
   expect(m.runs[0].argv[0]).toBe('wscript.exe')
   expect(m.toasts.length).toBe(0)
+})
+
+test('a session with its own CLAUDE_CONFIG_DIR tells the buddy where its transcripts are', async ($, on) => {
+  const m = machine(on, { platform: 'windows', installed: true, configDir: 'D:/cc-work' })
+  await $.command.run({ command: 'DA' })
+  expect(m.runs[0].argv).toContain('--claude-pid=4242')
+  expect(m.runs[0].argv).toContain('--claude-dir=D:/cc-work')
+})
+
+test('without CLAUDE_CONFIG_DIR no folder is passed', async ($, on) => {
+  const m = machine(on, { platform: 'windows', installed: true })
+  await $.command.run({ command: 'DA' })
+  expect(m.runs[0].argv.some(a => a.startsWith('--claude-dir='))).toBe(false)
 })
 
 test('Windows Script Host switched off: falls back to launch.ps1', async ($, on) => {

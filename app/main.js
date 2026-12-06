@@ -13,7 +13,7 @@ const LOCK = {
   version: app.getVersion(),
   exe: process.execPath,
   app: app.getAppPath(),
-  argv: process.argv.filter(a => a.startsWith('--claude-pid=')),
+  argv: process.argv.filter(a => /^--claude-(pid|dir)=/.test(a)),
 }
 // Started by an older buddy that is handing over: wait for it to be gone.
 const afterPid = Number((/^--after-pid=(\d+)$/.exec(process.argv.find(a => a.startsWith('--after-pid=')) || '') || [])[1])
@@ -145,7 +145,19 @@ let fgTag = '-'
 let summonedAt = Date.now()
 let dragging = false
 
+// Sessions run with their own CLAUDE_CONFIG_DIR keep transcripts there.
+const claudeDirs = new Set()
+function addDirs(argv) {
+  for (const a of argv) {
+    const m = /^--claude-dir=(.+)$/.exec(a)
+    if (m && !claudeDirs.has(m[1])) {
+      claudeDirs.add(m[1])
+      activity?.addRoot(path.join(m[1], 'projects'))
+    }
+  }
+}
 function addPids(argv) {
+  addDirs(argv)
   for (const a of argv) {
     const m = /^--claude-pid=(\d+)$/.exec(a)
     const pid = m ? Number(m[1]) : 0
@@ -320,10 +332,13 @@ app.whenReady().then(() => {
   createWindow()
   activity = new Activity()
   activity.on('level', lv => {
+    if (process.env.WOBBLE_DEBUG) fs.appendFileSync(process.env.WOBBLE_DEBUG, `${new Date().toISOString()} level ${lv}
+`)
     liveLevel = lv
     sendLevel()
   })
   activity.start()
+  for (const d of claudeDirs) activity.addRoot(path.join(d, 'projects'))
   applyMode()
   timers.push(setInterval(updateVisibility, 1000), setInterval(checkPids, PID_CHECK_MS))
   // A screen plugged in or out, or its resolution / scaling changed.
@@ -437,7 +452,7 @@ function newer(a, b) {
 function handOver(data) {
   if (!data.exe || !data.app || !fs.existsSync(data.exe)) return false
   try {
-    const pids = [...claudePids.keys()].map(p => `--claude-pid=${p}`)
+    const pids = [...claudePids.keys()].map(p => `--claude-pid=${p}`).concat([...claudeDirs].map(d => `--claude-dir=${d}`))
     const args = [data.app, ...new Set([...pids, ...(data.argv || [])]), `--after-pid=${process.pid}`]
     spawn(data.exe, args, { detached: true, stdio: 'ignore', windowsHide: false }).unref()
   } catch {
