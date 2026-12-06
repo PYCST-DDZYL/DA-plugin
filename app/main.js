@@ -27,7 +27,16 @@ if (afterPid) {
     }
   }
 }
-if (!app.requestSingleInstanceLock(LOCK)) {
+// After a handover the old buddy may still be closing: give it a little longer.
+let locked = app.requestSingleInstanceLock(LOCK)
+if (!locked && afterPid) {
+  const nap = new Int32Array(new SharedArrayBuffer(4))
+  for (const end = Date.now() + 5000; !locked && Date.now() < end; ) {
+    Atomics.wait(nap, 0, 0, 250)
+    locked = app.requestSingleInstanceLock(LOCK)
+  }
+}
+if (!locked) {
   app.quit()
   process.exit(0)
 }
@@ -76,11 +85,22 @@ function saveConfig() {
   if (process.env.WOBBLE_SNAPSHOT) return // the self-check must not touch the user's settings
   clearTimeout(saveTimer)
   saveTimer = setTimeout(() => {
+    saveTimer = null
     try {
       fs.mkdirSync(path.dirname(configFile()), { recursive: true })
       fs.writeFileSync(configFile(), JSON.stringify(config, null, 2))
     } catch {}
   }, 300)
+}
+
+// Write now any change still waiting in saveConfig's delay.
+function flushConfig() {
+  if (!saveTimer || process.env.WOBBLE_SNAPSHOT) return
+  clearTimeout(saveTimer)
+  saveTimer = null
+  try {
+    fs.writeFileSync(configFile(), JSON.stringify(config, null, 2))
+  } catch {}
 }
 
 let win = null
@@ -307,11 +327,13 @@ app.whenReady().then(() => {
   for (const ev of ['display-added', 'display-removed', 'display-metrics-changed']) screen.on(ev, () => setTimeout(fitToScreen, 300))
   app.on('before-quit', () => {
     quitting = true
+    flushConfig()
     for (const t of timers) clearInterval(t)
     activity.stop()
     foreground.stop()
   })
   win.webContents.on('did-finish-load', () => {
+    win.webContents.send('pause', !win.isVisible() && !snapshotMode)
     sendFx()
     sendLevel()
     // WOBBLE_DEMO=1: play the demo on start (for checking it by eye).
@@ -393,6 +415,7 @@ app.whenReady().then(() => {
 app.on('window-all-closed', () => app.quit())
 // Every new Claude Code session (or /DA, or the shortcut) launches us again.
 app.on('second-instance', (_e, argv, _cwd, data) => {
+  if (quitting) return // already leaving (handing over, or the last session ended)
   if (data && newer(data.version, app.getVersion()) && handOver(data)) return
   addPids(argv)
   summonedAt = Date.now()
@@ -417,10 +440,7 @@ function handOver(data) {
   } catch {
     return false
   }
-  clearTimeout(saveTimer)
-  try {
-    fs.writeFileSync(configFile(), JSON.stringify(config, null, 2))
-  } catch {}
+  flushConfig()
   quit()
   return true
 }
