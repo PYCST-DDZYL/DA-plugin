@@ -13,7 +13,6 @@ const PAGES = {
     render: () => [
       group([
         link('显示方式', 'show'),
-        link('动作效果', 'motion'),
         link('晃动', 'sway'),
         link('大小与位置', 'size'),
       ]),
@@ -32,32 +31,6 @@ const PAGES = {
             : '关着：Claude Code 全部关掉后它就退出。（这个系统上没法判断哪个窗口在最前面，所以开着 Claude Code 时它会一直显示。）',
       ),
       note('不管哪种，在 Claude Code 里输入 /DA 都能把它叫到鼠标所在的屏幕。'),
-    ],
-  },
-  motion: {
-    title: '动作效果',
-    render: () => [
-      group([
-        toggle('转头', 'head'),
-        toggle('扭身', 'body'),
-        toggle('眨眼', 'blink'),
-        toggle('眼珠乱转', 'eyes'),
-        toggle('张嘴（越忙张越大）', 'mouth'),
-      ]),
-      group([link('表情', 'faces')]),
-      button('恢复默认效果', () => settings.resetFx()),
-    ],
-  },
-  faces: {
-    title: '表情',
-    render: () => [
-      group([
-        toggle('甩汗（快晃以上）', 'sweat'),
-        toggle('吐舌（狂晃时）', 'tongue'),
-        toggle('笑脸（闲着、做完时）', 'smile'),
-        toggle('歪头（等你回复时）', 'tilt'),
-        toggle('蹦跳（做完时）', 'hop'),
-      ]),
     ],
   },
   sway: {
@@ -119,9 +92,6 @@ function switchRow(label, on, onClick) {
   r.classList.add('link')
   r.addEventListener('click', onClick)
   return r
-}
-function toggle(label, key) {
-  return switchRow(label, state.fx[key], () => settings.setFx({ [key]: !state.fx[key] }))
 }
 function seg(options, value, onPick) {
   const s = el('div', 'seg')
