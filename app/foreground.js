@@ -51,12 +51,14 @@ class Foreground extends EventEmitter {
   start() {
     if (process.platform !== 'win32' || this.proc) return
     this.stopped = false
-    this.proc = spawn('powershell.exe', [...PS, encode(WATCH.replace('__PARENT__', String(process.pid)))], {
+    const proc = spawn('powershell.exe', [...PS, encode(WATCH.replace('__PARENT__', String(process.pid)))], {
       windowsHide: true,
       stdio: ['ignore', 'pipe', 'ignore'],
     })
+    this.proc = proc
     let buf = ''
-    this.proc.stdout.on('data', d => {
+    proc.stdout.on('data', d => {
+      if (this.proc !== proc) return // an old watcher still closing
       buf += d.toString('utf8')
       const lines = buf.split(/\r?\n/)
       buf = lines.pop()
@@ -65,7 +67,10 @@ class Foreground extends EventEmitter {
         if (m) this.emit('change', Number(m[1]), m[2])
       }
     })
-    this.proc.on('exit', () => {
+    proc.on('exit', () => {
+      // A watcher stopped and replaced (the mode switched off and on again fast)
+      // must not clear its successor or start yet another one.
+      if (this.proc !== proc) return
       this.proc = null
       if (!this.stopped) setTimeout(() => this.start(), 3000) // restart if it dies
     })

@@ -79,6 +79,13 @@ try {
 } catch {}
 // The motion is not adjustable: every effect on, at its normal strength and speed.
 config.fx = { ...DEFAULT_FX }
+// A hand-edited or damaged config.json: anything not a usable number is dropped
+// (a NaN size would leave the window unable to open).
+const num = v => (typeof v === 'number' && Number.isFinite(v) ? v : null)
+config.scale = num(config.scale) && config.scale > 0 ? config.scale : null
+config.x = num(config.x)
+config.y = num(config.y)
+if (config.x == null || config.y == null) config.x = config.y = null
 config.stay = config.stay !== false
 config.manualLevel = null // a fixed level never outlives a restart
 let saveTimer = null
