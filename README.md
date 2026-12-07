@@ -4,6 +4,12 @@
   一个住在桌面上的 Live2D 小人「DA」，跟着 Claude Code 一起干活。<br>
 </p>
 
+<p align="center">
+  <a href="README.md"><img alt="简体中文" src="https://img.shields.io/badge/%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-e8743b?style=for-the-badge"></a>
+  <a href="README.en.md"><img alt="English" src="https://img.shields.io/badge/English-555?style=for-the-badge"></a>
+  <a href="README.es.md"><img alt="Español" src="https://img.shields.io/badge/Espa%C3%B1ol-555?style=for-the-badge"></a>
+</p>
+
 ---
 
 ## 安装
