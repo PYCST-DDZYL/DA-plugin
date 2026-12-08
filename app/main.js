@@ -217,6 +217,10 @@ function updateVisibility() {
     if (win.isVisible()) return
     win.webContents.send('pause', false)
     win.showInactive()
+    // Back from hidden: start again from "let the mouse through", in step with
+    // the page, which re-catches the mouse once the cursor is on the figure.
+    passThrough(true)
+    win.webContents.send('leave')
   } else if (win.isVisible()) {
     win.hide()
     win.webContents.send('pause', true)

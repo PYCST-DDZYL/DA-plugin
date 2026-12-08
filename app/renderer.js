@@ -260,6 +260,9 @@ function onModel(x, y) {
 }
 function setOver(on) {
   if (on === over) return
+  // Place the gear by the head as it is drawn now: it may have been hidden
+  // (nothing drawn) when it was last placed, and the figure sways.
+  if (on) placeGear()
   over = on
   document.body.classList.toggle('over', on)
   buddy.hover(on)
