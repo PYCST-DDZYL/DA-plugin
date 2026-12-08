@@ -320,6 +320,7 @@ function createWindow() {
     },
   })
   win.setAlwaysOnTop(true, 'floating')
+  passThrough(true)
   win.loadFile(path.join(__dirname, 'index.html'))
   win.on('moved', () => {
     if (!dragging) fitToScreen()
@@ -484,6 +485,34 @@ function bringToCursorScreen() {
   win.setBounds({ ...cornerOf(here, size), ...size })
   fitToScreen()
 }
+
+// ---- the window's empty corners let the mouse through ---------------------------
+// Clicks pass to whatever is behind the window, while mouse moves are still
+// forwarded to the renderer; it says (hover) when the cursor is on the drawn
+// figure, and only then does the window take the mouse. Linux can't forward
+// moves, so there the whole window keeps taking it, as before.
+const canPassThrough = process.platform === 'win32' || process.platform === 'darwin'
+let catching = true // the window takes the mouse (until passThrough says otherwise)
+function passThrough(on) {
+  if (!canPassThrough || !live(win) || snapshotMode) return
+  win.setIgnoreMouseEvents(on, { forward: true })
+  catching = !on
+}
+ipcMain.on('hover', (_, on) => {
+  if (process.env.WOBBLE_DEBUG) fs.appendFileSync(process.env.WOBBLE_DEBUG, `${new Date().toISOString()} hover ${on}\n`)
+  if (!dragging) passThrough(!on)
+})
+// The page isn't always told when the cursor leaves the window quickly: check
+// here too, and let go of the mouse once the cursor is outside.
+setInterval(() => {
+  if (!catching || dragging || !canPassThrough || !live(win)) return
+  const p = screen.getCursorScreenPoint()
+  const b = win.getBounds()
+  if (p.x < b.x || p.y < b.y || p.x >= b.x + b.width || p.y >= b.y + b.height) {
+    passThrough(true)
+    win.webContents.send('leave')
+  }
+}, 250)
 
 // ---- dragging: the renderer reports screen coordinates -------------------------
 let drag = null

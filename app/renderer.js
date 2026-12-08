@@ -29,6 +29,7 @@ const app = new PIXI.Application({
   antialias: true,
   autoDensity: true,
   resolution: Math.max(2, window.devicePixelRatio || 1),
+  preserveDrawingBuffer: true, // lets the mouse test read what is drawn (see onModel)
 })
 
 let level = 0
@@ -138,7 +139,12 @@ function lerp(a, b, k) {
     model.y = H - baseH * s
   }
   fit()
-  window.addEventListener('resize', fit)
+  window.addEventListener('resize', () => {
+    fit()
+    placeGear()
+  })
+  modelReady = true
+  setTimeout(placeGear, 300) // after the first frames are drawn
   // Belt and braces: a resize while hidden or mid-zoom can skip the event.
   app.ticker.add(() => {
     if (app.screen.width !== window.innerWidth || app.screen.height !== window.innerHeight) fit()
@@ -228,10 +234,109 @@ function lerp(a, b, k) {
   console.error(e)
 })
 
+// ---- only the figure itself takes the mouse -------------------------------------
+// The window is a rectangle, but clicks on its empty corners go through to
+// whatever is behind it (main.js lets them pass and forwards the mouse moves
+// here). Each move reads the drawn pixels under the cursor: on the figure, the
+// window takes the mouse (drag, wheel, right-click) and the gear shows.
+let modelReady = false
+let over = false
+let lastX = -1
+let lastY = -1
+const gear = document.getElementById('gear')
+const px = new Uint8Array(4)
+function opaqueAt(x, y) {
+  const gl = app.renderer.gl
+  const r = app.renderer.resolution
+  const H = gl.drawingBufferHeight
+  gl.readPixels(Math.round(x * r), Math.round(H - y * r - 1), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px)
+  return px[3] > 40
+}
+function onModel(x, y) {
+  if (!modelReady || x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) return false
+  // A few pixels of slack, so thin edges (hair, fingers) are easy to grab.
+  const d = 4
+  return [[0, 0], [d, 0], [-d, 0], [0, d], [0, -d]].some(([dx, dy]) => opaqueAt(x + dx, y + dy))
+}
+function setOver(on) {
+  if (on === over) return
+  over = on
+  document.body.classList.toggle('over', on)
+  buddy.hover(on)
+}
+let leaveTimer = null
+function track(x, y, target) {
+  lastX = x
+  lastY = y
+  if (dragging) return
+  const on = target === gear || onModel(x, y)
+  if (on) {
+    clearTimeout(leaveTimer)
+    leaveTimer = null
+    setOver(true)
+  } else if (over && !leaveTimer) {
+    // A short grace period: the gear sits just off the figure's edge.
+    leaveTimer = setTimeout(() => {
+      leaveTimer = null
+      if (!dragging && !(gear.matches(':hover') || onModel(lastX, lastY))) setOver(false)
+    }, 350)
+  }
+}
+window.addEventListener('mousemove', e => track(e.clientX, e.clientY, e.target))
+function left() {
+  lastX = lastY = -1
+  clearTimeout(leaveTimer)
+  leaveTimer = null
+  if (!dragging) setOver(false)
+}
+document.addEventListener('mouseleave', left)
+window.addEventListener('mouseout', e => {
+  if (!e.relatedTarget) left()
+})
+buddy.onLeave(() => {
+  // main.js already lets the mouse through; just catch up without re-sending.
+  over = false
+  document.body.classList.remove('over')
+  lastX = lastY = -1
+})
+// The figure sways under a still cursor: look again now and then.
+setInterval(() => {
+  if (over && !dragging && lastX >= 0) track(lastX, lastY, gear.matches(':hover') ? gear : null)
+}, 300)
+
+// The gear sits by the head, on its right: the rightmost drawn pixel in the
+// top quarter of the figure.
+function placeGear() {
+  if (!modelReady) return
+  const gl = app.renderer.gl
+  const r = app.renderer.resolution
+  const W = gl.drawingBufferWidth
+  const H = gl.drawingBufferHeight
+  const buf = new Uint8Array(W * H * 4)
+  gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, buf)
+  let top = -1
+  let bottom = -1
+  for (let row = H - 1; row >= 0 && top < 0; row--) for (let x = 0; x < W; x += 2) if (buf[(row * W + x) * 4 + 3] > 40) { top = H - 1 - row; break }
+  for (let row = 0; row < H && bottom < 0; row++) for (let x = 0; x < W; x += 2) if (buf[(row * W + x) * 4 + 3] > 40) { bottom = H - 1 - row; break }
+  if (top < 0) return
+  const headEnd = top + (bottom - top) * 0.25
+  let right = 0
+  for (let y = top; y <= headEnd; y += 2) {
+    const row = H - 1 - y
+    for (let x = W - 1; x > right; x--) if (buf[(row * W + x) * 4 + 3] > 40) { right = x; break }
+  }
+  const size = 26
+  const gx = Math.min(window.innerWidth - size - 2, right / r + 2)
+  const gy = Math.max(2, top / r + (headEnd - top) / r * 0.35)
+  gear.style.left = `${Math.round(gx)}px`
+  gear.style.top = `${Math.round(gy)}px`
+  gear.style.right = 'auto'
+}
+
 // ---- drag / zoom / menu -------------------------------------------------------
 let dragging = false
 canvas.addEventListener('mousedown', e => {
-  if (e.button !== 0) return
+  if (e.button !== 0 || !over) return
   dragging = true
   canvas.classList.add('dragging')
   buddy.dragStart({ x: e.screenX, y: e.screenY })
@@ -244,14 +349,17 @@ window.addEventListener('mouseup', () => {
   dragging = false
   canvas.classList.remove('dragging')
   buddy.dragEnd()
+  track(lastX, lastY, null) // dropped: is the cursor still on the figure?
 })
 canvas.addEventListener('wheel', e => {
   e.preventDefault()
+  if (!over) return
   buddy.zoom(e.deltaY < 0 ? 1 : -1)
+  setTimeout(placeGear, 120)
 }, { passive: false })
 canvas.addEventListener('contextmenu', e => {
   e.preventDefault()
-  buddy.menu()
+  if (over) buddy.menu()
 })
 document.getElementById('gear').addEventListener('click', e => {
   e.stopPropagation()
