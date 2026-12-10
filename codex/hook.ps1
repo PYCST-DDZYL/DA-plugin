@@ -53,8 +53,12 @@ try {
       if ([string]$j.source -eq 'compact') { break } # the same session, compacted
       $codexPid = Get-CodexPid
       $start = Join-Path $PSScriptRoot 'start.ps1'
+      # which conversation this is (DA follows one at a time)
+      $session = [string]$j.transcript_path
+      if (-not $session) { $session = $sid }
       Start-Process -WindowStyle Hidden -FilePath 'powershell.exe' -ArgumentList @(
-        '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', "`"$start`"", "-CodexPid", "$codexPid"
+        '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', "`"$start`"",
+        '-CodexPid', "$codexPid", '-Session', "`"$session`"", '-Auto'
       ) | Out-Null
     }
     default { if (Test-Path $flag) { Remove-Item -Force $flag } }

@@ -1,6 +1,8 @@
 # DA plugin, Codex (Windows): open the buddy; set it up first if needed.
-# Run by hook.ps1 at session start, and by the /DA skill. Prints one line.
-param([int]$CodexPid = 0)
+# Run by hook.ps1 at session start (-Auto: just tells DA this conversation is
+# there), and by the /DA skill (no -Auto: DA follows this conversation from now
+# on; the skill can't name it, so DA takes the one that just wrote). Prints one line.
+param([int]$CodexPid = 0, [string]$Session = '', [switch]$Auto)
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $PSScriptRoot
 $App = Join-Path $Root 'app'
@@ -35,6 +37,8 @@ if (-not ((Test-Path $Exe) -and (Test-Path $Core))) {
 $codexHome = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $HOME '.codex' }
 $argv = @("--codex-home=$codexHome")
 if ($CodexPid) { $argv += "--claude-pid=$CodexPid" }
+if ($Session) { $argv += "--session=$Session" }
+if (-not $Auto) { $argv += '--summon' }
 try {
   & wscript.exe //nologo (Join-Path $App 'launch.vbs') @argv
   if ($LASTEXITCODE -ne 0) { throw 'wscript' }

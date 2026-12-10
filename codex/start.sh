@@ -1,7 +1,11 @@
 #!/bin/sh
 # DA plugin, Codex (macOS, Linux): open the buddy; set it up first if needed.
-# Run by hook.sh at session start, and by the /DA skill. Prints one line.
+# Run by hook.sh at session start (start.sh <pid> <session> auto: just tells DA
+# this conversation is there), and by the /DA skill (no arguments: DA follows
+# this conversation from now on). Prints one line.
 CODEX_PID=${1:-0}
+SESSION=${2:-}
+AUTO=${3:-}
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 APP="$ROOT/app"
 case "$(uname -s)" in
@@ -35,5 +39,7 @@ fi
 
 set -- "--codex-home=${CODEX_HOME:-$HOME/.codex}"
 [ "$CODEX_PID" != 0 ] && set -- "$@" "--claude-pid=$CODEX_PID"
+[ -n "$SESSION" ] && set -- "$@" "--session=$SESSION"
+[ "$AUTO" = auto ] || set -- "$@" --summon
 nohup "$EXE" "$APP" "$@" >/dev/null 2>&1 &
 echo "DA is here: drag to move, scroll to resize, right-click for settings."

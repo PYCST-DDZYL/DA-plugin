@@ -40,7 +40,8 @@ case "$EVENT" in
     fi ;;
   SessionStart)
     case "$RAW" in *'"source":"compact"'* | *'"source": "compact"'*) exit 0 ;; esac
-    nohup /bin/sh "$DIR/start.sh" "$(codex_pid)" >/dev/null 2>&1 & ;;
+    TP=$(printf '%s' "$RAW" | sed -n 's/.*"transcript_path"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)
+    nohup /bin/sh "$DIR/start.sh" "$(codex_pid)" "${TP:-$SID}" auto >/dev/null 2>&1 & ;;
   *)
     rm -f "$FLAG" ;;
 esac
