@@ -16,6 +16,7 @@
 - Cuando la IA espera a que permitas algo, DA golpea la pantalla; si tardas, rebota, y si tardas más, se duerme
 - Cuando está libre, de vez en cuando mira a los lados, guiña un ojo, tararea o hace globos de chicle
 - Haz clic en él y reacciona
+- Con varias conversaciones abiertas, sigue a aquella desde la que lo llamaste; escribe `/DA` en otra para cambiar
 
 ## Instalación (Claude Code)
 

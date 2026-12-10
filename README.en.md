@@ -16,6 +16,7 @@
 - When the AI waits for you to allow something, DA knocks on the screen; wait longer and it bounces, longer still and it falls asleep
 - When idle it now and then looks around, winks, hums a tune or blows bubble gum
 - Click it and it reacts
+- With several conversations open, it follows the one it was called up from; type `/DA` in another to switch
 
 ## Install (Claude Code)
 
