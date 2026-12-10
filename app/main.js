@@ -161,8 +161,20 @@ function addDirs(argv) {
     }
   }
 }
+// Codex sessions (--codex-home=<CODEX_HOME>) keep their rollouts in sessions/.
+const codexDirs = new Set()
+function addCodex(argv) {
+  for (const a of argv) {
+    const m = /^--codex-home=(.+)$/.exec(a)
+    if (m && !codexDirs.has(m[1])) {
+      codexDirs.add(m[1])
+      activity?.addRoot(path.join(m[1], 'sessions'))
+    }
+  }
+}
 function addPids(argv) {
   addDirs(argv)
+  addCodex(argv)
   for (const a of argv) {
     const m = /^--claude-pid=(\d+)$/.exec(a)
     const pid = m ? Number(m[1]) : 0
@@ -344,11 +356,14 @@ const ASK_SLEEP_MS = 100 * 1000
 const ASK_SHOW_MS = 1000 // calls allowed on their own pass within this: no knock
 const ASK_STALE_MS = 30 * 60 * 1000 // left by a session that is gone
 let asking = 0 // 0, or the level the oldest open ask has reached
+const ASK_SHARED = path.join(require('os').homedir(), '.da-plugin', 'ask')
 function checkAsk() {
   // Here, and beside here: after an update the sessions write into the new
   // version's folder (plugins/cache/<market>/<plugin>/<version>/app) while
   // this buddy may still be running from the old one.
-  let dirs = [__dirname]
+  // Codex sessions write theirs to ~/.da-plugin/ask (codex/hook.*), so any
+  // copy of the buddy (Claude Code's or Codex's) sees them.
+  let dirs = [__dirname, ASK_SHARED]
   try {
     const versions = path.join(__dirname, '..', '..')
     dirs = dirs.concat(fs.readdirSync(versions).map(v => path.join(versions, v, 'app')).filter(d => path.resolve(d) !== path.resolve(__dirname)))
@@ -402,6 +417,7 @@ app.whenReady().then(() => {
   })
   activity.start()
   for (const d of claudeDirs) activity.addRoot(path.join(d, 'projects'))
+  for (const d of codexDirs) activity.addRoot(path.join(d, 'sessions'))
   applyMode()
   timers.push(setInterval(updateVisibility, 1000), setInterval(checkPids, PID_CHECK_MS), setInterval(checkAsk, 300))
   // A screen plugged in or out, or its resolution / scaling changed.
@@ -515,7 +531,7 @@ function newer(a, b) {
 function handOver(data) {
   if (!data.exe || !data.app || !fs.existsSync(data.exe)) return false
   try {
-    const pids = [...claudePids.keys()].map(p => `--claude-pid=${p}`).concat([...claudeDirs].map(d => `--claude-dir=${d}`))
+    const pids = [...claudePids.keys()].map(p => `--claude-pid=${p}`).concat([...claudeDirs].map(d => `--claude-dir=${d}`), [...codexDirs].map(d => `--codex-home=${d}`))
     const args = [data.app, ...new Set([...pids, ...(data.argv || [])]), `--after-pid=${process.pid}`]
     spawn(data.exe, args, { detached: true, stdio: 'ignore', windowsHide: false }).unref()
   } catch {

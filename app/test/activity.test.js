@@ -204,6 +204,63 @@ test('long-quiet sessions are forgotten', () => {
   assert.strictEqual(h.a.sessions.size, 0)
 })
 
+// Codex: rollout lines (event_msg / response_item).
+function codex() {
+  const h = harness()
+  const F = 'C:/x/.codex/sessions/2026/12/10/rollout-1.jsonl'
+  const line = o => h.a.onLine(F, JSON.stringify(o))
+  let id = 0
+  return {
+    ...h,
+    start: () => line({ type: 'event_msg', payload: { type: 'task_started', turn_id: 'u' } }),
+    call: (name = 'exec') => {
+      const c = 'c' + ++id
+      line({ type: 'response_item', payload: { type: 'custom_tool_call', call_id: c, name, input: '' } })
+      return c
+    },
+    out: c => line({ type: 'response_item', payload: { type: 'custom_tool_call_output', call_id: c, output: '' } }),
+    done: () => line({ type: 'event_msg', payload: { type: 'task_complete', turn_id: 'u' } }),
+    abort: () => line({ type: 'event_msg', payload: { type: 'turn_aborted', turn_id: 'u' } }),
+  }
+}
+
+test('codex: a turn thinks, climbs with tool calls, celebrates, then idles', () => {
+  const h = codex()
+  h.start()
+  h.run(400)
+  assert.strictEqual(h.mode(), 1)
+  for (let i = 0; i < 8; i++) {
+    h.out(h.call(i % 2 ? 'apply_patch' : 'exec'))
+    h.run(1000)
+  }
+  h.run(6000)
+  assert(h.mode() >= 2, 'climbed to ' + h.mode())
+  steps(h.modes)
+  h.done()
+  h.run(400)
+  assert.strictEqual(h.mode(), 6)
+  h.run(3000)
+  assert.strictEqual(h.mode(), 0)
+})
+
+test('codex: a long shell command counts as work; an aborted turn just stops', () => {
+  const h = codex()
+  h.start()
+  h.call('exec')
+  h.run(8000)
+  assert(h.mode() >= 2)
+  h.abort()
+  h.run(400)
+  assert.strictEqual(h.mode(), 0)
+})
+
+test('codex: history outside a turn is ignored', () => {
+  const h = codex()
+  h.out(h.call('exec'))
+  h.run(1000)
+  assert.strictEqual(h.mode(), 0)
+})
+
 ;(async () => {
   for (const [name, fn] of queue) {
     await fn()

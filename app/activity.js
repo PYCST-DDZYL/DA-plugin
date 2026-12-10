@@ -1,4 +1,5 @@
-// Watches Claude Code's transcripts (~/.claude/projects/**/*.jsonl) and turns
+// Watches Claude Code's transcripts (~/.claude/projects/**/*.jsonl), and
+// Codex's (~/.codex/sessions/**/rollout-*.jsonl, see onCodexLine), and turns
 // what is appended to them into a mode for the buddy:
 //   0 IDLE   no conversation running: a gentle sway
 //   1 THINK  a turn runs but no tool has been called lately
@@ -40,6 +41,16 @@ function weight(name = '') {
 }
 const isShell = name => /^(Bash|PowerShell)$/.test(name || '')
 const isQuestion = name => /^(AskUserQuestion|ExitPlanMode)$/.test(name || '')
+// Codex's tools: shell commands (exec, shell, local_shell), file edits
+// (apply_patch), and others.
+function codexWeight(name = '') {
+  if (/apply_patch/.test(name)) return 1.7
+  if (/^(exec|shell|local_shell|exec_command|unified_exec)/.test(name)) return 1.5
+  return 1.0
+}
+const isCodexShell = name => /^(exec|shell|local_shell|exec_command|unified_exec)/.test(name || '')
+const CODEX_CALL = /^(function_call|custom_tool_call|local_shell_call)$/
+const CODEX_OUTPUT = /^(function_call_output|custom_tool_call_output|local_shell_call_output)$/
 
 // Energy thresholds for levels 2..4 (below the first is THINK).
 function levelForEnergy(e) {
@@ -173,6 +184,7 @@ class Activity extends EventEmitter {
     } catch {
       return
     }
+    if (d && (d.type === 'event_msg' || d.type === 'response_item') && d.payload) return this.onCodexLine(file, d.payload, d.type)
     const m = d && d.message
     if (!m || (d.type !== 'user' && d.type !== 'assistant')) return
     const s = this.session(file)
@@ -217,6 +229,45 @@ class Activity extends EventEmitter {
     }
   }
 
+  // A Codex rollout line: event_msg (task_started, task_complete,
+  // turn_aborted, user_message...) or response_item (a tool call, its
+  // output, reasoning, a message).
+  onCodexLine(file, p, kind) {
+    const s = this.session(file)
+    const t = this.now()
+    const type = p.type
+    if (kind === 'event_msg') {
+      if (type === 'task_started') {
+        if (!s.busy) s.tools = 0
+        s.busy = true
+        s.last = t
+        this.energy = Math.max(this.energy, 1.0)
+        this.emit('activity')
+      } else if (type === 'task_complete' || type === 'turn_aborted') {
+        s.busy = false
+        s.pending.clear()
+        if (type === 'task_complete' && s.tools > 0) this.partyUntil = t + PARTY_MS
+        s.tools = 0
+        s.last = t
+        this.emit('activity')
+      }
+      return
+    }
+    if (!s.busy) return // replayed history, or lines outside a turn
+    s.last = t
+    this.emit('activity')
+    if (CODEX_CALL.test(type)) {
+      const name = p.name || (type === 'local_shell_call' ? 'local_shell' : '')
+      s.pending.set(p.call_id || p.id || String(t), { name, at: t, codex: true })
+      s.tools += 1
+      this.energy = Math.min(10, this.energy + codexWeight(name))
+    } else if (CODEX_OUTPUT.test(type)) {
+      s.pending.delete(p.call_id)
+    } else if (type === 'reasoning' || (type === 'message' && p.role === 'assistant')) {
+      this.energy = Math.min(10, this.energy + 0.12)
+    }
+  }
+
   tick() {
     const t = this.now()
     this.energy *= Math.pow(0.5, TICK_MS / HALF_LIFE_MS)
@@ -239,9 +290,9 @@ class Activity extends EventEmitter {
         continue
       }
       const pend = [...s.pending.values()]
-      if (pend.some(p => isQuestion(p.name))) waiting = true
+      if (pend.some(p => isQuestion(p.name) || p.name === 'request_user_input')) waiting = true
       else busy = true
-      if (pend.some(p => isShell(p.name) && t - p.at > LONG_TOOL_MS)) longShell = true
+      if (pend.some(p => (p.codex ? isCodexShell(p.name) : isShell(p.name)) && t - p.at > LONG_TOOL_MS)) longShell = true
     }
 
     // Working level, one step at a time.
