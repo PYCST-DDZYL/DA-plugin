@@ -13,7 +13,7 @@ const LOCK = {
   version: app.getVersion(),
   exe: process.execPath,
   app: app.getAppPath(),
-  argv: process.argv.filter(a => /^--claude-(pid|dir)=/.test(a)),
+  argv: process.argv.filter(a => /^--(claude-(pid|dir)|codex-home|session)=|^--summon$/.test(a)),
 }
 // Started by an older buddy that is handing over: wait for it to be gone.
 const afterPid = Number((/^--after-pid=(\d+)$/.exec(process.argv.find(a => a.startsWith('--after-pid=')) || '') || [])[1])
@@ -172,12 +172,60 @@ function addCodex(argv) {
     }
   }
 }
+// Several conversations at once: the buddy follows one, its owner. A launch
+// names its conversation (--session=<transcript path or session id>, with
+// its --claude-pid); /DA adds --summon and makes that one the owner. A
+// conversation that merely starts does not take over. When the owner ends,
+// the most recently opened conversation still running takes over.
+// (Codex's /DA skill can't name its conversation: the one that just wrote is
+// taken, activity.claimRecent.) Asks to approve something still knock from
+// any conversation, so none sits waiting unseen.
+const convs = new Map() // pid -> { key, at }
+let ownerPid = 0 // 0 none, -1 claimed with no pid known (kept until the next /DA)
+let ownerKey = null
+function setOwner(pid, key) {
+  ownerPid = pid
+  if (process.env.WOBBLE_DEBUG && (key || null) !== ownerKey) fs.appendFileSync(process.env.WOBBLE_DEBUG, `${new Date().toISOString()} owner ${pid} ${key}\n`)
+  ownerKey = key || null
+  activity?.setOwner(ownerKey)
+}
+function pickOwner() {
+  if (ownerPid === -1 || (ownerPid > 0 && claudePids.has(ownerPid))) return
+  let best = 0
+  for (const [pid, c] of convs) if (claudePids.has(pid) && (!best || c.at > convs.get(best).at)) best = pid
+  setOwner(best, best ? convs.get(best).key : null)
+}
+function addConvs(argv, pid) {
+  const now = Date.now()
+  const arg = name => {
+    const m = argv.map(a => new RegExp('^--' + name + '=(.+)$').exec(a)).find(Boolean)
+    return m ? m[1] : null
+  }
+  const key = arg('session')
+  if (pid > 0 && key) convs.set(pid, { key, at: now })
+  for (const a of argv) {
+    const m = /^--conv=(\d+)=(.+)$/.exec(a) // handed over by an older buddy
+    if (m) convs.set(Number(m[1]), { key: m[2], at: now })
+  }
+  const summon = argv.includes('--summon')
+  const file = summon && !(pid > 0 && key) ? activity?.claimRecent() : null
+  if (summon && pid > 0 && key) setOwner(pid, key)
+  else if (file) {
+    if (pid > 0) convs.set(pid, { key: file, at: now })
+    setOwner(pid > 0 ? pid : -1, file)
+  } else if (arg('owner')) {
+    const o = Number(arg('owner'))
+    setOwner(o, o > 0 ? convs.get(o)?.key : arg('owner-key'))
+  } else pickOwner()
+}
 function addPids(argv) {
   addDirs(argv)
   addCodex(argv)
+  let first = 0
   for (const a of argv) {
     const m = /^--claude-pid=(\d+)$/.exec(a)
     const pid = m ? Number(m[1]) : 0
+    if (pid > 0 && !first) first = pid
     if (pid > 0 && !claudePids.has(pid)) {
       hadSessions = true
       claudePids.set(pid, new Set([pid]))
@@ -187,6 +235,7 @@ function addPids(argv) {
       })
     }
   }
+  addConvs(argv, first)
 }
 function alive(pid) {
   try {
@@ -203,6 +252,8 @@ let hadSessions = false
 function checkPids() {
   if (snapshotMode) return
   for (const pid of claudePids.keys()) if (!alive(pid)) claudePids.delete(pid)
+  for (const pid of convs.keys()) if (!claudePids.has(pid)) convs.delete(pid)
+  pickOwner()
   if (hadSessions && !claudePids.size && !config.stay && !settingsWin) quit()
 }
 function claudeInFront() {
@@ -418,6 +469,7 @@ app.whenReady().then(() => {
   activity.start()
   for (const d of claudeDirs) activity.addRoot(path.join(d, 'projects'))
   for (const d of codexDirs) activity.addRoot(path.join(d, 'sessions'))
+  activity.setOwner(ownerKey)
   applyMode()
   timers.push(setInterval(updateVisibility, 1000), setInterval(checkPids, PID_CHECK_MS), setInterval(checkAsk, 300))
   // A screen plugged in or out, or its resolution / scaling changed.
@@ -531,8 +583,15 @@ function newer(a, b) {
 function handOver(data) {
   if (!data.exe || !data.app || !fs.existsSync(data.exe)) return false
   try {
-    const pids = [...claudePids.keys()].map(p => `--claude-pid=${p}`).concat([...claudeDirs].map(d => `--claude-dir=${d}`), [...codexDirs].map(d => `--codex-home=${d}`))
-    const args = [data.app, ...new Set([...pids, ...(data.argv || [])]), `--after-pid=${process.pid}`]
+    const pids = [...claudePids.keys()].map(p => `--claude-pid=${p}`).concat(
+      [...claudeDirs].map(d => `--claude-dir=${d}`),
+      [...codexDirs].map(d => `--codex-home=${d}`),
+      [...convs].map(([p, c]) => `--conv=${p}=${c.key}`),
+      ownerPid ? [`--owner=${ownerPid}`] : [],
+      ownerPid === -1 && ownerKey ? [`--owner-key=${ownerKey}`] : [],
+    )
+    // The new launch's own arguments first: its --session goes with its pid.
+    const args = [data.app, ...new Set([...(data.argv || []), ...pids]), `--after-pid=${process.pid}`]
     spawn(data.exe, args, { detached: true, stdio: 'ignore', windowsHide: false }).unref()
   } catch {
     return false
