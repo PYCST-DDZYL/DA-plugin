@@ -52,7 +52,9 @@ async function setup($: EngineInterface, app: string, o: Os): Promise<string | u
   }
 }
 
-async function launch($: EngineInterface): Promise<string | undefined> {
+// summon: /DA, which makes this conversation the one DA follows. A session
+// that just starts only tells DA it is there.
+async function launch($: EngineInterface, summon = false): Promise<string | undefined> {
   const app = `${$.plugin.root}/app`
   const o = await os($)
   if (!(await ready($, app, o))) {
@@ -63,6 +65,13 @@ async function launch($: EngineInterface): Promise<string | undefined> {
   const pid = env.CLAUDE_PID ? [`--claude-pid=${env.CLAUDE_PID}`] : []
   // A session with its own config folder writes its transcripts there.
   if (env.CLAUDE_CONFIG_DIR) pid.push(`--claude-dir=${env.CLAUDE_CONFIG_DIR}`)
+  // Which conversation this is: its transcript (DA follows one at a time).
+  const transcript = await $.session
+    .info()
+    .then(i => i.transcriptPath)
+    .catch(() => '')
+  if (transcript && env.CLAUDE_PID) pid.push(`--session=${transcript}`)
+  if (summon) pid.push('--summon')
   if (o !== 'windows') {
     const r = await $.process.run(['/bin/sh', '-c', 'nohup "$0" "$@" >/dev/null 2>&1 &', electronPath(app, o), app, ...pid], { cwd: app, timeoutMs: 15000 })
     return r.exitCode === 0 ? undefined : `DA 没能启动（退出码 ${r.exitCode}）：${(r.stderr || '').slice(0, 300)}`
@@ -156,7 +165,7 @@ export const register: Register = on => {
     return next(e)
   })
   on('command.run', { command: 'DA' }, async $ => {
-    const err = await launch($)
+    const err = await launch($, true)
     return { text: err ?? 'DA 来了：左键拖动，滚轮缩放，右键或齿轮打开设置。' }
   })
 }
