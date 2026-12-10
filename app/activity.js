@@ -9,10 +9,14 @@
 // The shown working level climbs and falls one step at a time, so it never
 // jumps from medium to frenzy, and frenzy is held a few seconds once reached.
 // Only appended lines are read; history is ignored.
+// With several conversations open, the buddy follows one: its owner (see
+// setOwner), the one it was called up from. The others' work moves nothing.
+// Until the owner's transcript has been seen, every conversation counts.
 const fs = require('fs')
 const path = require('path')
 const os = require('os')
 const { EventEmitter } = require('events')
+const norm = p => path.resolve(String(p)).replace(/\\/g, '/').toLowerCase()
 
 // Claude Code keeps its data in ~/.claude, or wherever CLAUDE_CONFIG_DIR points.
 const ROOT = path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), 'projects')
@@ -76,10 +80,48 @@ class Activity extends EventEmitter {
     this.frenzySince = 0
     this.partyUntil = 0
     this.mode = -1
+    this.owner = null // { id, path } of the conversation followed, or null: all
+    this.ownerSeen = false
+  }
+
+  // Follow one conversation: key is its transcript's path, or its session id
+  // (Codex rollouts are named rollout-<time>-<id>.jsonl). null: follow all.
+  setOwner(key) {
+    if (!key) {
+      this.owner = null
+      this.ownerSeen = false
+      return
+    }
+    const p = norm(key)
+    if (this.owner && this.owner.path === p) return
+    this.owner = { id: path.basename(p).replace(/\.jsonl$/, ''), path: p }
+    this.ownerSeen = [...this.sessions.keys()].some(f => this.isOwner(f))
+  }
+
+  // Is this file the owner's? Its transcript, its subagents' (<id>/subagents/),
+  // or a rollout whose name carries its id.
+  isOwner(file) {
+    if (!this.owner) return true
+    const f = norm(file)
+    const { id } = this.owner
+    return f === this.owner.path || f.includes('/' + id + '/') || (id.length >= 8 && path.basename(f).includes(id))
+  }
+  counts(file) {
+    return !this.owner || !this.ownerSeen || this.isOwner(file)
+  }
+
+  // Called up with no conversation named (Codex's /DA skill): the one that
+  // wrote last, within the last few seconds, is the one that asked.
+  claimRecent(within = 15000) {
+    let best = null
+    for (const [file, s] of this.sessions) if (this.now() - s.last <= within && (!best || s.last > best.last)) best = { file, last: s.last }
+    if (best) this.setOwner(best.file)
+    return best ? best.file : null
   }
 
   session(file) {
     let s = this.sessions.get(file)
+    if (!s && this.owner && !this.ownerSeen && this.isOwner(file)) this.ownerSeen = true
     if (!s) {
       s = { busy: false, last: 0, pending: new Map(), tools: 0, isSub: /[\\/]subagents[\\/]/.test(file) }
       this.sessions.set(file, s)
@@ -190,7 +232,8 @@ class Activity extends EventEmitter {
     if (!m || (d.type !== 'user' && d.type !== 'assistant')) return
     const s = this.session(file)
     const t = this.now()
-    this.emit('activity')
+    const mine = this.counts(file)
+    if (mine) this.emit('activity')
     const content = Array.isArray(m.content) ? m.content : []
 
     if (d.type === 'user') {
@@ -207,7 +250,7 @@ class Activity extends EventEmitter {
       if (typeof m.content === 'string' && !d.isMeta) {
         // A new prompt: a turn starts.
         if (!s.busy) s.tools = 0
-        this.energy = Math.max(this.energy, 1.0)
+        if (mine) this.energy = Math.max(this.energy, 1.0)
       }
       s.busy = true
       s.last = t
@@ -218,13 +261,13 @@ class Activity extends EventEmitter {
       for (const u of uses) {
         s.pending.set(u.id, { name: u.name, at: t })
         s.tools += 1
-        if (!isQuestion(u.name)) this.energy = Math.min(10, this.energy + weight(u.name))
+        if (!isQuestion(u.name) && mine) this.energy = Math.min(10, this.energy + weight(u.name))
       }
-      if (!uses.length) this.energy = Math.min(10, this.energy + 0.12) // writing / thinking
+      if (!uses.length && mine) this.energy = Math.min(10, this.energy + 0.12) // writing / thinking
       if (m.stop_reason === 'end_turn' || m.stop_reason === 'stop_sequence') {
         s.busy = false
         s.pending.clear()
-        if (!s.isSub && s.tools > 0) this.partyUntil = t + PARTY_MS
+        if (!s.isSub && s.tools > 0 && mine) this.partyUntil = t + PARTY_MS
         s.tools = 0
       }
     }
@@ -237,20 +280,21 @@ class Activity extends EventEmitter {
     const s = this.session(file)
     const t = this.now()
     const type = p.type
+    const mine = this.counts(file)
     if (kind === 'event_msg') {
       if (type === 'task_started') {
         if (!s.busy) s.tools = 0
         s.busy = true
         s.last = t
-        this.energy = Math.max(this.energy, 1.0)
-        this.emit('activity')
+        if (mine) this.energy = Math.max(this.energy, 1.0)
+        if (mine) this.emit('activity')
       } else if (type === 'task_complete' || type === 'turn_aborted') {
         s.busy = false
         s.pending.clear()
-        if (type === 'task_complete' && s.tools > 0) this.partyUntil = t + PARTY_MS
+        if (type === 'task_complete' && s.tools > 0 && mine) this.partyUntil = t + PARTY_MS
         s.tools = 0
         s.last = t
-        this.emit('activity')
+        if (mine) this.emit('activity')
       }
       return
     }
@@ -263,15 +307,15 @@ class Activity extends EventEmitter {
       s.tools = 0
     }
     s.last = t
-    this.emit('activity')
+    if (mine) this.emit('activity')
     if (CODEX_CALL.test(type)) {
       const name = p.name || (type === 'local_shell_call' ? 'local_shell' : '')
       s.pending.set(p.call_id || p.id || String(t), { name, at: t, codex: true })
       s.tools += 1
-      if (!isCodexQuestion(name)) this.energy = Math.min(10, this.energy + codexWeight(name))
+      if (!isCodexQuestion(name) && mine) this.energy = Math.min(10, this.energy + codexWeight(name))
     } else if (CODEX_OUTPUT.test(type)) {
       s.pending.delete(p.call_id)
-    } else if (type === 'reasoning' || (type === 'message' && p.role === 'assistant')) {
+    } else if (mine && (type === 'reasoning' || (type === 'message' && p.role === 'assistant'))) {
       this.energy = Math.min(10, this.energy + 0.12)
     }
   }
@@ -297,6 +341,7 @@ class Activity extends EventEmitter {
         }
         continue
       }
+      if (!this.counts(file)) continue // another conversation: not the one followed
       const pend = [...s.pending.values()]
       if (pend.some(p => (p.codex ? isCodexQuestion(p.name) : isQuestion(p.name)))) waiting = true
       else busy = true

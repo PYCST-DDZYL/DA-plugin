@@ -204,6 +204,63 @@ test('long-quiet sessions are forgotten', () => {
   assert.strictEqual(h.a.sessions.size, 0)
 })
 
+// Several conversations: the buddy follows its owner only.
+test('owner: another conversation working moves nothing; the owner does', () => {
+  const h = harness()
+  const A = 'C:/x/projects/p/aaaaaaaa-1111.jsonl'
+  const B = 'C:/x/projects/p/bbbbbbbb-2222.jsonl'
+  h.prompt(A) // the owner has been seen
+  h.end(A)
+  h.run(3000)
+  h.a.setOwner(A)
+  h.prompt(B)
+  for (let i = 0; i < 6; i++) {
+    h.call('Bash', B)
+    h.run(1000)
+  }
+  assert.strictEqual(h.mode(), 0, 'B is not followed')
+  h.end(B)
+  h.run(400)
+  assert.strictEqual(h.mode(), 0, 'no party for B')
+  h.prompt(A)
+  h.call('Edit', A)
+  h.run(1000)
+  assert(h.mode() >= 1, 'A is followed')
+})
+
+test('owner: its subagents count; until it is seen, everyone counts', () => {
+  const h = harness()
+  const A = 'C:/x/projects/p/aaaaaaaa-1111.jsonl'
+  const B = 'C:/x/projects/p/bbbbbbbb-2222.jsonl'
+  h.a.setOwner(A) // not seen yet
+  h.prompt(B)
+  h.run(400)
+  assert.strictEqual(h.mode(), 1, 'owner unseen: B counts')
+  h.end(B)
+  h.run(3000)
+  h.prompt('C:/x/projects/p/aaaaaaaa-1111/subagents/agent-1.jsonl')
+  h.run(400)
+  assert.strictEqual(h.mode(), 1, 'the owner subagent counts')
+  h.prompt(B)
+  h.call('Bash', B)
+  h.run(3000)
+  assert(h.a.ownerSeen)
+})
+
+test('owner: called up with no name, the conversation that wrote last is claimed', () => {
+  const h = harness()
+  const A = 'C:/x/projects/p/aaaaaaaa-1111.jsonl'
+  const B = 'C:/x/projects/p/bbbbbbbb-2222.jsonl'
+  h.prompt(A)
+  h.run(20000)
+  h.prompt(B)
+  h.run(1000)
+  assert.strictEqual(h.a.claimRecent(), B)
+  h.a.setOwner(null)
+  h.run(20000)
+  assert.strictEqual(h.a.claimRecent(), null, 'nobody wrote lately')
+})
+
 // Codex: rollout lines (event_msg / response_item).
 function codex() {
   const h = harness()
