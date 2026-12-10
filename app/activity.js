@@ -50,6 +50,7 @@ function codexWeight(name = '') {
 }
 const isCodexShell = name => /^(exec|shell|local_shell|exec_command|unified_exec)/.test(name || '')
 const CODEX_CALL = /^(function_call|custom_tool_call|local_shell_call)$/
+const isCodexQuestion = name => /^request_user_input/.test(name || '')
 const CODEX_OUTPUT = /^(function_call_output|custom_tool_call_output|local_shell_call_output)$/
 
 // Energy thresholds for levels 2..4 (below the first is THINK).
@@ -267,7 +268,7 @@ class Activity extends EventEmitter {
       const name = p.name || (type === 'local_shell_call' ? 'local_shell' : '')
       s.pending.set(p.call_id || p.id || String(t), { name, at: t, codex: true })
       s.tools += 1
-      this.energy = Math.min(10, this.energy + codexWeight(name))
+      if (!isCodexQuestion(name)) this.energy = Math.min(10, this.energy + codexWeight(name))
     } else if (CODEX_OUTPUT.test(type)) {
       s.pending.delete(p.call_id)
     } else if (type === 'reasoning' || (type === 'message' && p.role === 'assistant')) {
@@ -297,7 +298,7 @@ class Activity extends EventEmitter {
         continue
       }
       const pend = [...s.pending.values()]
-      if (pend.some(p => isQuestion(p.name) || p.name === 'request_user_input')) waiting = true
+      if (pend.some(p => (p.codex ? isCodexQuestion(p.name) : isQuestion(p.name)))) waiting = true
       else busy = true
       if (pend.some(p => (p.codex ? isCodexShell(p.name) : isShell(p.name)) && t - p.at > LONG_TOOL_MS)) longShell = true
     }

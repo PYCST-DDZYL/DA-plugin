@@ -266,6 +266,17 @@ test('codex: joined mid-turn (no task_started seen), tool calls still count', ()
   assert.strictEqual(h.mode(), 6)
 })
 
+test('codex: asking the person a question waits, like Claude Code', () => {
+  const h = codex()
+  h.start()
+  const q = h.call('request_user_input_async')
+  h.run(1000)
+  assert.strictEqual(h.mode(), 5)
+  h.out(q)
+  h.run(400)
+  assert.strictEqual(h.mode(), 1)
+})
+
 test('codex: a message outside a turn changes nothing', () => {
   const h = codex()
   h.a.onLine('C:/x/.codex/sessions/r.jsonl', JSON.stringify({ type: 'response_item', payload: { type: 'message', role: 'assistant' } }))
