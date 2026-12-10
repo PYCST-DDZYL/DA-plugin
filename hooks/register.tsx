@@ -78,7 +78,69 @@ async function launch($: EngineInterface): Promise<string | undefined> {
   return ps.exitCode === 0 ? undefined : `DA 没能启动：${(ps.stderr || ps.stdout || '').slice(0, 300)}`
 }
 
+// ---- "it needs your click" -------------------------------------------------------
+// When Claude Code stops to ask the person whether a tool may run, DA waits and
+// knocks on the screen. This session marks each such call with a small file,
+// app/.da-ask-<id> in the plugin's own folder (where the buddy runs from, and
+// watches), and removes it as the call goes ahead or the turn moves on.
+const asking = new Map<string, number>() // tool_use_id -> when it was asked
+async function claudeDir($: EngineInterface): Promise<string | undefined> {
+  return `${$.plugin.root}/app`
+}
+const flagName = (id: string) => `.da-ask-${id.replace(/[^A-Za-z0-9_-]/g, '')}`
+async function unflag($: EngineInterface, id?: string) {
+  const dir = await claudeDir($).catch(() => undefined)
+  for (const k of id ? [id] : [...asking.keys()]) {
+    if (!asking.delete(k) || !dir) continue
+    await $.fs.remove(`${dir}/${flagName(k)}`).catch(() => {})
+  }
+}
+// An ask older than this, when a later call goes ahead, was settled.
+const SETTLED_MS = 1500
+// Questions to the person (pick an option, approve a plan) have their own look.
+const QUESTION = /^(AskUserQuestion|ExitPlanMode)$/
+
 export const register: Register = on => {
+  on('tool.check', async ($, e, next) => {
+    const r = await next(e)
+    const id = e.tool_use_id
+    if (!id) return r
+    if (r && r.decision === 'ask' && e.approver && !QUESTION.test(e.tool)) {
+      const dir = await claudeDir($).catch(() => undefined)
+      if (dir) {
+        asking.set(id, Date.now())
+        // with this Claude Code's pid: a session closed mid-ask leaves no knock behind
+        const pid = (await $.process.hookEnv().catch(() => ({}) as Record<string, string | undefined>)).CLAUDE_PID || ''
+        await $.fs.write(`${dir}/${flagName(id)}`, `${Date.now()} ${pid}`).catch(() => asking.delete(id))
+      }
+    } else if (asking.size) {
+      // a later call went ahead, so the ask before it was settled. Not one
+      // checked alongside it, though (calls made together are checked within
+      // moments of each other, while the question is still on screen).
+      const now = Date.now()
+      for (const [k, at] of [...asking]) if (now - at > SETTLED_MS) await unflag($, k)
+    }
+    return r
+  }).catch(($, e, next) => next(e)) // never in the way of the verdict
+  // Allowed: the call starts to run.
+  on('tool.run', async ($, e, next) => {
+    if (asking.has(e.tool_use_id)) await unflag($, e.tool_use_id)
+    return next(e)
+  }).catch(($, e, next) => next(e))
+  // Refused, or the person typed instead: the turn moves on or ends.
+  on('prompt.submit', async ($, e, next) => {
+    if (asking.size) await unflag($)
+    return next(e)
+  }).catch(($, e, next) => next(e))
+  on('turn.complete', async ($, e, next) => {
+    if (asking.size) await unflag($)
+    return next(e)
+  })
+  on('session.end', async ($, e, next) => {
+    if (asking.size) await unflag($)
+    return next(e)
+  })
+
   on('session.start', async ($, e, next) => {
     // /DA, and /da too. Should the alias ever be refused, keep /DA alone.
     const description = '把 DA 叫出来（没出现或关掉了时用）'

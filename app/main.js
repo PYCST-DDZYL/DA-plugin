@@ -331,9 +331,57 @@ function createWindow() {
   })
 }
 
+// "It needs your click": a Claude Code session waiting for the person to allow
+// a tool leaves .da-ask-<id> here, next to this file (hooks/register.tsx),
+// until the call goes on. DA then waits and knocks on the screen (level 7);
+// still no click after half a minute, it bounces on the spot (level 8); after
+// 100 seconds it gives up and falls asleep (level 9).
+const ASK = 7
+const ASK_BOUNCE = 8
+const ASK_BOUNCE_MS = 30 * 1000
+const ASK_SLEEP = 9
+const ASK_SLEEP_MS = 100 * 1000
+const ASK_SHOW_MS = 1000 // calls allowed on their own pass within this: no knock
+const ASK_STALE_MS = 30 * 60 * 1000 // left by a session that is gone
+let asking = 0 // 0, or the level the oldest open ask has reached
+function checkAsk() {
+  // Here, and beside here: after an update the sessions write into the new
+  // version's folder (plugins/cache/<market>/<plugin>/<version>/app) while
+  // this buddy may still be running from the old one.
+  let dirs = [__dirname]
+  try {
+    const versions = path.join(__dirname, '..', '..')
+    dirs = dirs.concat(fs.readdirSync(versions).map(v => path.join(versions, v, 'app')).filter(d => path.resolve(d) !== path.resolve(__dirname)))
+  } catch {}
+  const now = Date.now()
+  let on = 0
+  for (const d of dirs) {
+    let names = []
+    try {
+      names = fs.readdirSync(d).filter(f => f.startsWith('.da-ask-'))
+    } catch {
+      continue
+    }
+    for (const f of names) {
+      const p = path.join(d, f)
+      try {
+        const age = now - fs.statSync(p).mtimeMs
+        const pidText = fs.readFileSync(p, 'utf8').split(' ')[1]
+        const pid = Number(pidText) // the asking Claude Code
+        if (age > ASK_STALE_MS || (pid > 0 && !alive(pid))) fs.unlinkSync(p)
+        else if (age >= ASK_SHOW_MS) on = Math.max(on, age >= ASK_SLEEP_MS ? ASK_SLEEP : age >= ASK_BOUNCE_MS ? ASK_BOUNCE : ASK)
+      } catch {}
+    }
+  }
+  if (on !== asking) {
+    asking = on
+    sendLevel()
+  }
+}
+
 function sendLevel() {
   if (!live(win)) return
-  const lv = config.manualLevel ?? liveLevel
+  const lv = config.manualLevel ?? (asking || liveLevel)
   win.webContents.send('level', lv)
 }
 
@@ -355,7 +403,7 @@ app.whenReady().then(() => {
   activity.start()
   for (const d of claudeDirs) activity.addRoot(path.join(d, 'projects'))
   applyMode()
-  timers.push(setInterval(updateVisibility, 1000), setInterval(checkPids, PID_CHECK_MS))
+  timers.push(setInterval(updateVisibility, 1000), setInterval(checkPids, PID_CHECK_MS), setInterval(checkAsk, 300))
   // A screen plugged in or out, or its resolution / scaling changed.
   for (const ev of ['display-added', 'display-removed', 'display-metrics-changed']) screen.on(ev, () => setTimeout(fitToScreen, 300))
   app.on('before-quit', () => {
@@ -574,6 +622,9 @@ const DEMO = [
   [4, '超忙 · 狂晃 + 吐舌', 5000],
   [6, '做完了 · 庆祝', 3500],
   [5, '等你回复 · 歪头', 4000],
+  [7, '等你点允许 · 敲玻璃', 6000],
+  [8, '还不点 · 急得直跳', 6000],
+  [9, '等太久 · 呼呼大睡', 8000],
 ]
 let demoIndex = -1
 function sendDemo() {

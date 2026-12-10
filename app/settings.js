@@ -15,7 +15,7 @@ const PAGES = {
         link('显示方式', 'show'),
         link('大小与位置', 'size'),
       ]),
-      button(state.demo ? '停止试晃' : '试晃一遍（7 个状态，约半分钟）', () => settings.demo()),
+      button(state.demo ? '停止试晃' : '试晃一遍（10 个状态，约 50 秒）', () => settings.demo()),
       group([link('找回与退出', 'about')]),
     ],
   },
