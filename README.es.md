@@ -1,6 +1,6 @@
 <h1 align="center">DA plugin · 奥德 月工</h1>
 
-<p align="center">Un pequeño personaje, «DA», que vive en tu escritorio y trabaja junto a Claude Code.</p>
+<p align="center">Un pequeño personaje, «DA», que vive en tu escritorio y trabaja junto a Claude Code o Codex.</p>
 
 <p align="center">
   <a href="README.md"><img alt="简体中文" src="https://img.shields.io/badge/%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-555?style=for-the-badge"></a>
@@ -12,12 +12,12 @@
 
 ## Qué hace
 
-- Cuanto más trabaja Claude, más se bambolea DA; celebra cuando termina
-- Cuando Claude espera a que permitas algo, DA golpea la pantalla; si tardas, rebota, y si tardas más, se duerme
+- Cuanto más trabaja la IA, más se bambolea DA; celebra cuando termina
+- Cuando la IA espera a que permitas algo, DA golpea la pantalla; si tardas, rebota, y si tardas más, se duerme
 - Cuando está libre, de vez en cuando mira a los lados, guiña un ojo, tararea o hace globos de chicle
 - Haz clic en él y reacciona
 
-## Instalación
+## Instalación (Claude Code)
 
 Envía esto a Claude Code y luego abre una conversación nueva:
 
@@ -29,8 +29,21 @@ claude plugin install da-plugin@da-plugin
 (Si no encuentras el comando claude, usa el programa al que apunta la variable de entorno CLAUDE_CODE_EXECPATH)
 ```
 
+## Instalación (Codex)
+
+Envía esto a Codex:
+
+```
+Instálame este plugin de Codex: https://github.com/PYCST-DDZYL/DA-plugin
+Ejecuta en orden:
+codex plugin marketplace add PYCST-DDZYL/DA-plugin
+codex plugin add da-plugin@da-plugin
+```
+
+Después escribe `/hooks` en Codex y marca como confiables las entradas de DA plugin (Codex pide tu aprobación para los hooks de un plugin) y abre una conversación nueva.
+
 ## Cómo se usa
 
 Mover: arrastrar · Tamaño: rueda del ratón · Ajustes: clic derecho · No aparece: escribe `/DA`
 
-Desinstalar: pide a Claude Code que ejecute `claude plugin uninstall da-plugin@da-plugin`
+Desinstalar: `claude plugin uninstall da-plugin@da-plugin` en Claude Code, `codex plugin remove da-plugin@da-plugin` en Codex

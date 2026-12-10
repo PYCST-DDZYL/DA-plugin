@@ -1,6 +1,6 @@
 <h1 align="center">DA plugin · 奥德 月工</h1>
 
-<p align="center">住在桌面上的小人「DA」，跟着 Claude Code 一起干活。</p>
+<p align="center">住在桌面上的小人「DA」，跟着 Claude Code 或 Codex 一起干活。</p>
 
 <p align="center">
   <a href="README.md"><img alt="简体中文" src="https://img.shields.io/badge/%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-e8743b?style=for-the-badge"></a>
@@ -12,12 +12,12 @@
 
 ## 它会干嘛
 
-- Claude 越忙，它晃得越厉害；做完了会庆祝
-- Claude 等你点允许时，它敲屏幕；等久了原地弹跳，再久就睡着
+- AI 越忙，它晃得越厉害；做完了会庆祝
+- AI 等你点允许时，它敲屏幕；等久了原地弹跳，再久就睡着
 - 闲着时偶尔东张西望、眨眼、哼小曲、吹泡泡糖
 - 点它一下，它会有反应
 
-## 安装
+## 安装（Claude Code）
 
 把这段话发给 Claude Code，装完开一个新对话：
 
@@ -29,8 +29,21 @@ claude plugin install da-plugin@da-plugin
 （找不到 claude 命令就用环境变量 CLAUDE_CODE_EXECPATH 指向的程序代替）
 ```
 
+## 安装（Codex）
+
+把这段话发给 Codex：
+
+```
+帮我安装这个 Codex 插件：https://github.com/PYCST-DDZYL/DA-plugin
+依次运行：
+codex plugin marketplace add PYCST-DDZYL/DA-plugin
+codex plugin add da-plugin@da-plugin
+```
+
+装完在 Codex 里输入 `/hooks`，把 DA plugin 的几项都设为信任（Codex 要求插件的 hooks 先经你同意），然后开一个新对话。
+
 ## 怎么用
 
 拖动：按住拖 · 大小：滚轮 · 设置：右键 · 没出来：输入 `/DA`
 
-卸载：让 Claude Code 运行 `claude plugin uninstall da-plugin@da-plugin`
+卸载：Claude Code 运行 `claude plugin uninstall da-plugin@da-plugin`，Codex 运行 `codex plugin remove da-plugin@da-plugin`
