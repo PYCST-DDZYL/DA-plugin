@@ -253,7 +253,14 @@ class Activity extends EventEmitter {
       }
       return
     }
-    if (!s.busy) return // replayed history, or lines outside a turn
+    // A tool call means a turn is running, even if its task_started went by
+    // before this buddy was watching (called up with /DA mid-turn). Other
+    // lines outside a turn are left alone.
+    if (!s.busy) {
+      if (!CODEX_CALL.test(type)) return
+      s.busy = true
+      s.tools = 0
+    }
     s.last = t
     this.emit('activity')
     if (CODEX_CALL.test(type)) {

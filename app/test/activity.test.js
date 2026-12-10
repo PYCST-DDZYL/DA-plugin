@@ -254,9 +254,21 @@ test('codex: a long shell command counts as work; an aborted turn just stops', (
   assert.strictEqual(h.mode(), 0)
 })
 
-test('codex: history outside a turn is ignored', () => {
+test('codex: joined mid-turn (no task_started seen), tool calls still count', () => {
   const h = codex()
-  h.out(h.call('exec'))
+  for (let i = 0; i < 4; i++) {
+    h.out(h.call('exec'))
+    h.run(1000)
+  }
+  assert(h.mode() >= 1)
+  h.done()
+  h.run(400)
+  assert.strictEqual(h.mode(), 6)
+})
+
+test('codex: a message outside a turn changes nothing', () => {
+  const h = codex()
+  h.a.onLine('C:/x/.codex/sessions/r.jsonl', JSON.stringify({ type: 'response_item', payload: { type: 'message', role: 'assistant' } }))
   h.run(1000)
   assert.strictEqual(h.mode(), 0)
 })
