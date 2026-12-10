@@ -11,8 +11,9 @@ if (-not $CodexPid) {
   $all = @{}
   foreach ($p in (Get-CimInstance Win32_Process -Property ProcessId, ParentProcessId, Name)) { $all[[int]$p.ProcessId] = $p }
   $id = $PID
-  for ($i = 0; $i -lt 12 -and $all.ContainsKey($id); $i++) {
-    if ($all[$id].Name -match '^codex') { $CodexPid = [int]$id; break }
+  for ($i = 0; $i -lt 16 -and $all.ContainsKey($id); $i++) {
+    if ($all[$id].Name -match '^codex') { $CodexPid = [int]$id }
+    elseif ($CodexPid) { break }
     $id = [int]$all[$id].ParentProcessId
   }
 }

@@ -18,18 +18,22 @@ try {
   $askDir = Join-Path $HOME '.da-plugin\ask'
   $flag = Join-Path $askDir ".da-ask-codex-$sid"
 
-  # Codex's own process: the nearest ancestor named codex*. The buddy follows it
-  # (shows while its window is in front, leaves when it exits).
+  # Codex's own process: the first ancestor named codex*, then up through any
+  # codex* parents (a helper such as codex-code-mode-host comes and goes; the
+  # session's codex.exe stays). The buddy follows it (shows while its window
+  # is in front, leaves when it exits).
   function Get-CodexPid {
     $all = @{}
     foreach ($p in (Get-CimInstance Win32_Process -Property ProcessId, ParentProcessId, Name)) { $all[[int]$p.ProcessId] = $p }
     $id = $PID
-    for ($i = 0; $i -lt 12 -and $all.ContainsKey($id); $i++) {
+    $found = 0
+    for ($i = 0; $i -lt 16 -and $all.ContainsKey($id); $i++) {
       $p = $all[$id]
-      if ($p.Name -match '^codex') { return [int]$p.ProcessId }
+      if ($p.Name -match '^codex') { $found = [int]$p.ProcessId }
+      elseif ($found) { break }
       $id = [int]$p.ParentProcessId
     }
-    return 0
+    return $found
   }
 
   switch ($Event) {

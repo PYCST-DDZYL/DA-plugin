@@ -9,17 +9,22 @@ SID=$(printf '%s' "$RAW" | sed -n 's/.*"session_id"[[:space:]]*:[[:space:]]*"\([
 ASK="$HOME/.da-plugin/ask"
 FLAG="$ASK/.da-ask-codex-$SID"
 
-# Codex's own process: the nearest ancestor named codex*.
+# Codex's own process: the first ancestor named codex*, then up through any
+# codex* parents (helpers come and go; the session's codex stays).
 codex_pid() {
   p=$$
   i=0
-  while [ "$i" -lt 12 ] && [ -n "$p" ] && [ "$p" -gt 1 ] 2>/dev/null; do
+  found=0
+  while [ "$i" -lt 16 ] && [ -n "$p" ] && [ "$p" -gt 1 ] 2>/dev/null; do
     name=$(ps -o comm= -p "$p" 2>/dev/null | sed 's#.*/##')
-    case "$name" in codex*) echo "$p"; return ;; esac
+    case "$name" in
+      codex*) found=$p ;;
+      *) [ "$found" != 0 ] && break ;;
+    esac
     p=$(ps -o ppid= -p "$p" 2>/dev/null | tr -d ' ')
     i=$((i + 1))
   done
-  echo 0
+  echo "$found"
 }
 
 now_ms() { echo "$(date +%s)000"; }

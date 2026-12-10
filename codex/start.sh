@@ -13,8 +13,11 @@ CORE="$APP/vendor/live2dcubismcore.min.js"
 if [ "$CODEX_PID" = 0 ]; then
   p=$$
   i=0
-  while [ "$i" -lt 12 ] && [ -n "$p" ] && [ "$p" -gt 1 ] 2>/dev/null; do
-    case "$(ps -o comm= -p "$p" 2>/dev/null | sed 's#.*/##')" in codex*) CODEX_PID=$p; break ;; esac
+  while [ "$i" -lt 16 ] && [ -n "$p" ] && [ "$p" -gt 1 ] 2>/dev/null; do
+    case "$(ps -o comm= -p "$p" 2>/dev/null | sed 's#.*/##')" in
+      codex*) CODEX_PID=$p ;;
+      *) [ "$CODEX_PID" != 0 ] && break ;;
+    esac
     p=$(ps -o ppid= -p "$p" 2>/dev/null | tr -d ' ')
     i=$((i + 1))
   done
