@@ -17,6 +17,9 @@ try {
   if (-not $sid) { $sid = 'session' }
   $askDir = Join-Path $HOME '.da-plugin\ask'
   $flag = Join-Path $askDir ".da-ask-codex-$sid"
+  # Codex's pid, found once at session start (finding it takes ~1 s, too slow
+  # to do before every approval prompt)
+  $pidFile = Join-Path $askDir ".codex-pid-$sid"
 
   # Codex's own process: the first ancestor named codex*, then up through any
   # codex* parents (a helper such as codex-code-mode-host comes and goes; the
@@ -40,7 +43,10 @@ try {
     'PermissionRequest' {
       New-Item -ItemType Directory -Force -Path $askDir | Out-Null
       $ms = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
-      [IO.File]::WriteAllText($flag, "$ms $(Get-CodexPid)")
+      $codexPid = 0
+      if (Test-Path $pidFile) { [int]::TryParse((Get-Content -Raw $pidFile).Trim(), [ref]$codexPid) | Out-Null }
+      if (-not $codexPid) { $codexPid = Get-CodexPid }
+      [IO.File]::WriteAllText($flag, "$ms $codexPid")
     }
     'PostToolUse' {
       # A call that ran: the question before it was settled. Not one asked
@@ -52,6 +58,8 @@ try {
     'SessionStart' {
       if ([string]$j.source -eq 'compact') { break } # the same session, compacted
       $codexPid = Get-CodexPid
+      New-Item -ItemType Directory -Force -Path $askDir | Out-Null
+      [IO.File]::WriteAllText($pidFile, "$codexPid")
       $start = Join-Path $PSScriptRoot 'start.ps1'
       # which conversation this is (DA follows one at a time)
       $session = [string]$j.transcript_path
@@ -61,6 +69,7 @@ try {
         '-CodexPid', "$codexPid", '-Session', "`"$session`"", '-Auto'
       ) | Out-Null
     }
+    'SessionEnd' { Remove-Item -Force $flag, $pidFile -ErrorAction SilentlyContinue }
     default { if (Test-Path $flag) { Remove-Item -Force $flag } }
   }
 } catch {}

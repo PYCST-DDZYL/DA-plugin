@@ -8,6 +8,7 @@ SID=$(printf '%s' "$RAW" | sed -n 's/.*"session_id"[[:space:]]*:[[:space:]]*"\([
 [ -n "$SID" ] || SID=session
 ASK="$HOME/.da-plugin/ask"
 FLAG="$ASK/.da-ask-codex-$SID"
+PIDF="$ASK/.codex-pid-$SID" # found once at session start
 
 # Codex's own process: the first ancestor named codex*, then up through any
 # codex* parents (helpers come and go; the session's codex stays).
@@ -31,7 +32,9 @@ now_ms() { echo "$(date +%s)000"; }
 
 case "$EVENT" in
   PermissionRequest)
-    mkdir -p "$ASK" && printf '%s %s' "$(now_ms)" "$(codex_pid)" >"$FLAG" ;;
+    CP=$(cat "$PIDF" 2>/dev/null)
+    [ -n "$CP" ] || CP=$(codex_pid)
+    mkdir -p "$ASK" && printf '%s %s' "$(now_ms)" "$CP" >"$FLAG" ;;
   PostToolUse)
     # only an ask older than a moment (not one for a call made alongside)
     if [ -f "$FLAG" ]; then
@@ -41,7 +44,11 @@ case "$EVENT" in
   SessionStart)
     case "$RAW" in *'"source":"compact"'* | *'"source": "compact"'*) exit 0 ;; esac
     TP=$(printf '%s' "$RAW" | sed -n 's/.*"transcript_path"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)
-    nohup /bin/sh "$DIR/start.sh" "$(codex_pid)" "${TP:-$SID}" auto >/dev/null 2>&1 & ;;
+    CP=$(codex_pid)
+    mkdir -p "$ASK" && printf '%s' "$CP" >"$PIDF"
+    nohup /bin/sh "$DIR/start.sh" "$CP" "${TP:-$SID}" auto >/dev/null 2>&1 & ;;
+  SessionEnd)
+    rm -f "$FLAG" "$PIDF" ;;
   *)
     rm -f "$FLAG" ;;
 esac
