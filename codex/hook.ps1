@@ -1,0 +1,59 @@
+# DA plugin, Codex hooks (Windows). One script for every event (codex/hooks.json):
+#   SessionStart       open the buddy (start.ps1, detached: the first time it
+#                      downloads what the buddy needs, which takes a while)
+#   PermissionRequest  Codex is about to ask you to approve something: leave
+#                      ~/.da-plugin/ask/.da-ask-codex-<session>; the buddy knocks
+#   PostToolUse, UserPromptSubmit, Stop, Interrupt, SessionEnd
+#                      the question was answered, or the turn moved on: remove it
+# Prints nothing (Codex would hand any output to the model) and always exits 0.
+param([string]$Event = '')
+$ErrorActionPreference = 'SilentlyContinue'
+$ProgressPreference = 'SilentlyContinue'
+try {
+  $raw = [Console]::In.ReadToEnd()
+  $j = $null
+  try { $j = $raw | ConvertFrom-Json } catch {}
+  $sid = [string]$j.session_id -replace '[^A-Za-z0-9_-]', ''
+  if (-not $sid) { $sid = 'session' }
+  $askDir = Join-Path $HOME '.da-plugin\ask'
+  $flag = Join-Path $askDir ".da-ask-codex-$sid"
+
+  # Codex's own process: the nearest ancestor named codex*. The buddy follows it
+  # (shows while its window is in front, leaves when it exits).
+  function Get-CodexPid {
+    $all = @{}
+    foreach ($p in (Get-CimInstance Win32_Process -Property ProcessId, ParentProcessId, Name)) { $all[[int]$p.ProcessId] = $p }
+    $id = $PID
+    for ($i = 0; $i -lt 12 -and $all.ContainsKey($id); $i++) {
+      $p = $all[$id]
+      if ($p.Name -match '^codex') { return [int]$p.ProcessId }
+      $id = [int]$p.ParentProcessId
+    }
+    return 0
+  }
+
+  switch ($Event) {
+    'PermissionRequest' {
+      New-Item -ItemType Directory -Force -Path $askDir | Out-Null
+      $ms = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+      [IO.File]::WriteAllText($flag, "$ms $(Get-CodexPid)")
+    }
+    'PostToolUse' {
+      # A call that ran: the question before it was settled. Not one asked
+      # for a call made alongside it, within moments (still on screen).
+      if ((Test-Path $flag) -and ((Get-Date) - (Get-Item $flag).LastWriteTime).TotalMilliseconds -gt 1500) {
+        Remove-Item -Force $flag
+      }
+    }
+    'SessionStart' {
+      if ([string]$j.source -eq 'compact') { break } # the same session, compacted
+      $codexPid = Get-CodexPid
+      $start = Join-Path $PSScriptRoot 'start.ps1'
+      Start-Process -WindowStyle Hidden -FilePath 'powershell.exe' -ArgumentList @(
+        '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', "`"$start`"", "-CodexPid", "$codexPid"
+      ) | Out-Null
+    }
+    default { if (Test-Path $flag) { Remove-Item -Force $flag } }
+  }
+} catch {}
+exit 0

@@ -1,0 +1,89 @@
+{
+  "description": "DA: open the buddy with each session; tell it when Codex waits for your approval. (commandWindows runs codex/hook.ps1 <event>, base64 so no shell can mangle the path.)",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${PLUGIN_ROOT}/codex/hook.sh\" SessionStart",
+            "commandWindows": "powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -OutputFormat Text -EncodedCommand JABQAHIAbwBnAHIAZQBzAHMAUAByAGUAZgBlAHIAZQBuAGMAZQAgAD0AIAAnAFMAaQBsAGUAbgB0AGwAeQBDAG8AbgB0AGkAbgB1AGUAJwA7ACAAJAByACAAPQAgAGkAZgAgACgAJABlAG4AdgA6AFAATABVAEcASQBOAF8AUgBPAE8AVAApACAAewAgACQAZQBuAHYAOgBQAEwAVQBHAEkATgBfAFIATwBPAFQAIAB9ACAAZQBsAHMAZQAgAHsAIAAkAGUAbgB2ADoAQwBMAEEAVQBEAEUAXwBQAEwAVQBHAEkATgBfAFIATwBPAFQAIAB9ADsAIAAmACAAKABKAG8AaQBuAC0AUABhAHQAaAAgACQAcgAgACcAYwBvAGQAZQB4AFwAaABvAG8AawAuAHAAcwAxACcAKQAgAFMAZQBzAHMAaQBvAG4AUwB0AGEAcgB0AA==",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${PLUGIN_ROOT}/codex/hook.sh\" PermissionRequest",
+            "commandWindows": "powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -OutputFormat Text -EncodedCommand JABQAHIAbwBnAHIAZQBzAHMAUAByAGUAZgBlAHIAZQBuAGMAZQAgAD0AIAAnAFMAaQBsAGUAbgB0AGwAeQBDAG8AbgB0AGkAbgB1AGUAJwA7ACAAJAByACAAPQAgAGkAZgAgACgAJABlAG4AdgA6AFAATABVAEcASQBOAF8AUgBPAE8AVAApACAAewAgACQAZQBuAHYAOgBQAEwAVQBHAEkATgBfAFIATwBPAFQAIAB9ACAAZQBsAHMAZQAgAHsAIAAkAGUAbgB2ADoAQwBMAEEAVQBEAEUAXwBQAEwAVQBHAEkATgBfAFIATwBPAFQAIAB9ADsAIAAmACAAKABKAG8AaQBuAC0AUABhAHQAaAAgACQAcgAgACcAYwBvAGQAZQB4AFwAaABvAG8AawAuAHAAcwAxACcAKQAgAFAAZQByAG0AaQBzAHMAaQBvAG4AUgBlAHEAdQBlAHMAdAA=",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${PLUGIN_ROOT}/codex/hook.sh\" PostToolUse",
+            "commandWindows": "powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -OutputFormat Text -EncodedCommand JABQAHIAbwBnAHIAZQBzAHMAUAByAGUAZgBlAHIAZQBuAGMAZQAgAD0AIAAnAFMAaQBsAGUAbgB0AGwAeQBDAG8AbgB0AGkAbgB1AGUAJwA7ACAAJAByACAAPQAgAGkAZgAgACgAJABlAG4AdgA6AFAATABVAEcASQBOAF8AUgBPAE8AVAApACAAewAgACQAZQBuAHYAOgBQAEwAVQBHAEkATgBfAFIATwBPAFQAIAB9ACAAZQBsAHMAZQAgAHsAIAAkAGUAbgB2ADoAQwBMAEEAVQBEAEUAXwBQAEwAVQBHAEkATgBfAFIATwBPAFQAIAB9ADsAIAAmACAAKABKAG8AaQBuAC0AUABhAHQAaAAgACQAcgAgACcAYwBvAGQAZQB4AFwAaABvAG8AawAuAHAAcwAxACcAKQAgAFAAbwBzAHQAVABvAG8AbABVAHMAZQA=",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${PLUGIN_ROOT}/codex/hook.sh\" UserPromptSubmit",
+            "commandWindows": "powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -OutputFormat Text -EncodedCommand JABQAHIAbwBnAHIAZQBzAHMAUAByAGUAZgBlAHIAZQBuAGMAZQAgAD0AIAAnAFMAaQBsAGUAbgB0AGwAeQBDAG8AbgB0AGkAbgB1AGUAJwA7ACAAJAByACAAPQAgAGkAZgAgACgAJABlAG4AdgA6AFAATABVAEcASQBOAF8AUgBPAE8AVAApACAAewAgACQAZQBuAHYAOgBQAEwAVQBHAEkATgBfAFIATwBPAFQAIAB9ACAAZQBsAHMAZQAgAHsAIAAkAGUAbgB2ADoAQwBMAEEAVQBEAEUAXwBQAEwAVQBHAEkATgBfAFIATwBPAFQAIAB9ADsAIAAmACAAKABKAG8AaQBuAC0AUABhAHQAaAAgACQAcgAgACcAYwBvAGQAZQB4AFwAaABvAG8AawAuAHAAcwAxACcAKQAgAFUAcwBlAHIAUAByAG8AbQBwAHQAUwB1AGIAbQBpAHQA",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${PLUGIN_ROOT}/codex/hook.sh\" Stop",
+            "commandWindows": "powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -OutputFormat Text -EncodedCommand JABQAHIAbwBnAHIAZQBzAHMAUAByAGUAZgBlAHIAZQBuAGMAZQAgAD0AIAAnAFMAaQBsAGUAbgB0AGwAeQBDAG8AbgB0AGkAbgB1AGUAJwA7ACAAJAByACAAPQAgAGkAZgAgACgAJABlAG4AdgA6AFAATABVAEcASQBOAF8AUgBPAE8AVAApACAAewAgACQAZQBuAHYAOgBQAEwAVQBHAEkATgBfAFIATwBPAFQAIAB9ACAAZQBsAHMAZQAgAHsAIAAkAGUAbgB2ADoAQwBMAEEAVQBEAEUAXwBQAEwAVQBHAEkATgBfAFIATwBPAFQAIAB9ADsAIAAmACAAKABKAG8AaQBuAC0AUABhAHQAaAAgACQAcgAgACcAYwBvAGQAZQB4AFwAaABvAG8AawAuAHAAcwAxACcAKQAgAFMAdABvAHAA",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Interrupt": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${PLUGIN_ROOT}/codex/hook.sh\" Interrupt",
+            "commandWindows": "powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -OutputFormat Text -EncodedCommand JABQAHIAbwBnAHIAZQBzAHMAUAByAGUAZgBlAHIAZQBuAGMAZQAgAD0AIAAnAFMAaQBsAGUAbgB0AGwAeQBDAG8AbgB0AGkAbgB1AGUAJwA7ACAAJAByACAAPQAgAGkAZgAgACgAJABlAG4AdgA6AFAATABVAEcASQBOAF8AUgBPAE8AVAApACAAewAgACQAZQBuAHYAOgBQAEwAVQBHAEkATgBfAFIATwBPAFQAIAB9ACAAZQBsAHMAZQAgAHsAIAAkAGUAbgB2ADoAQwBMAEEAVQBEAEUAXwBQAEwAVQBHAEkATgBfAFIATwBPAFQAIAB9ADsAIAAmACAAKABKAG8AaQBuAC0AUABhAHQAaAAgACQAcgAgACcAYwBvAGQAZQB4AFwAaABvAG8AawAuAHAAcwAxACcAKQAgAEkAbgB0AGUAcgByAHUAcAB0AA==",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${PLUGIN_ROOT}/codex/hook.sh\" SessionEnd",
+            "commandWindows": "powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -OutputFormat Text -EncodedCommand JABQAHIAbwBnAHIAZQBzAHMAUAByAGUAZgBlAHIAZQBuAGMAZQAgAD0AIAAnAFMAaQBsAGUAbgB0AGwAeQBDAG8AbgB0AGkAbgB1AGUAJwA7ACAAJAByACAAPQAgAGkAZgAgACgAJABlAG4AdgA6AFAATABVAEcASQBOAF8AUgBPAE8AVAApACAAewAgACQAZQBuAHYAOgBQAEwAVQBHAEkATgBfAFIATwBPAFQAIAB9ACAAZQBsAHMAZQAgAHsAIAAkAGUAbgB2ADoAQwBMAEEAVQBEAEUAXwBQAEwAVQBHAEkATgBfAFIATwBPAFQAIAB9ADsAIAAmACAAKABKAG8AaQBuAC0AUABhAHQAaAAgACQAcgAgACcAYwBvAGQAZQB4AFwAaABvAG8AawAuAHAAcwAxACcAKQAgAFMAZQBzAHMAaQBvAG4ARQBuAGQA",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

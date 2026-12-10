@@ -1,0 +1,25 @@
+{
+  "name": "da-plugin",
+  "version": "1.2.1",
+  "description": "DA, a Live2D desktop buddy that sways harder the busier Codex is. Type /DA to call it.",
+  "author": { "name": "PYCST-DDZYL", "url": "https://github.com/PYCST-DDZYL" },
+  "homepage": "https://github.com/PYCST-DDZYL/DA-plugin",
+  "repository": "https://github.com/PYCST-DDZYL/DA-plugin",
+  "license": "GPL-3.0-only",
+  "keywords": ["live2d", "desktop-pet", "buddy", "fun"],
+  "skills": "./codex/skills/",
+  "hooks": "./codex/hooks.json",
+  "interface": {
+    "displayName": "DA plugin",
+    "shortDescription": "A desktop buddy that works along with Codex",
+    "longDescription": "DA lives on your desktop: it wobbles harder the busier Codex is, knocks on the screen when Codex waits for your approval, and plays around when idle.",
+    "developerName": "PYCST-DDZYL",
+    "category": "Productivity",
+    "capabilities": ["Interactive"],
+    "websiteURL": "https://github.com/PYCST-DDZYL/DA-plugin",
+    "brandColor": "#E8743B",
+    "composerIcon": "./.claude-plugin/icon.png",
+    "logo": "./.claude-plugin/icon.png",
+    "defaultPrompt": ["/DA"]
+  }
+}

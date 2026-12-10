@@ -1,0 +1,36 @@
+#!/bin/sh
+# DA plugin, Codex (macOS, Linux): open the buddy; set it up first if needed.
+# Run by hook.sh at session start, and by the /DA skill. Prints one line.
+CODEX_PID=${1:-0}
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+APP="$ROOT/app"
+case "$(uname -s)" in
+  Darwin) EXE="$APP/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron" ;;
+  *) EXE="$APP/node_modules/electron/dist/electron" ;;
+esac
+CORE="$APP/vendor/live2dcubismcore.min.js"
+
+if [ "$CODEX_PID" = 0 ]; then
+  p=$$
+  i=0
+  while [ "$i" -lt 12 ] && [ -n "$p" ] && [ "$p" -gt 1 ] 2>/dev/null; do
+    case "$(ps -o comm= -p "$p" 2>/dev/null | sed 's#.*/##')" in codex*) CODEX_PID=$p; break ;; esac
+    p=$(ps -o ppid= -p "$p" 2>/dev/null | tr -d ' ')
+    i=$((i + 1))
+  done
+fi
+
+if [ ! -f "$EXE" ] || [ ! -f "$CORE" ]; then
+  LOCK="$APP/.setup-lock"
+  since=$(cat "$LOCK" 2>/dev/null || echo 0)
+  now=$(date +%s)000 # milliseconds, as the Claude Code side writes it
+  if [ $((now - ${since:-0})) -lt 600000 ] 2>/dev/null; then echo "DA is being set up by another session; it will appear when ready."; exit 0; fi
+  echo "$now" >"$LOCK"
+  if ! /bin/sh "$APP/scripts/setup.sh" >/dev/null 2>&1; then echo 0 >"$LOCK"; echo "DA setup failed (network?). Type /DA to try again."; exit 1; fi
+  echo 0 >"$LOCK"
+fi
+
+set -- "--codex-home=${CODEX_HOME:-$HOME/.codex}"
+[ "$CODEX_PID" != 0 ] && set -- "$@" "--claude-pid=$CODEX_PID"
+nohup "$EXE" "$APP" "$@" >/dev/null 2>&1 &
+echo "DA is here: drag to move, scroll to resize, right-click for settings."

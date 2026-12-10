@@ -1,0 +1,42 @@
+#!/bin/sh
+# DA plugin, Codex hooks (macOS, Linux). Same as hook.ps1: one script for every
+# event in codex/hooks.json. Prints nothing and always exits 0.
+EVENT=${1:-}
+DIR=$(cd "$(dirname "$0")" && pwd)
+RAW=$(cat 2>/dev/null || true)
+SID=$(printf '%s' "$RAW" | sed -n 's/.*"session_id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1 | tr -cd 'A-Za-z0-9_-')
+[ -n "$SID" ] || SID=session
+ASK="$HOME/.da-plugin/ask"
+FLAG="$ASK/.da-ask-codex-$SID"
+
+# Codex's own process: the nearest ancestor named codex*.
+codex_pid() {
+  p=$$
+  i=0
+  while [ "$i" -lt 12 ] && [ -n "$p" ] && [ "$p" -gt 1 ] 2>/dev/null; do
+    name=$(ps -o comm= -p "$p" 2>/dev/null | sed 's#.*/##')
+    case "$name" in codex*) echo "$p"; return ;; esac
+    p=$(ps -o ppid= -p "$p" 2>/dev/null | tr -d ' ')
+    i=$((i + 1))
+  done
+  echo 0
+}
+
+now_ms() { echo "$(date +%s)000"; }
+
+case "$EVENT" in
+  PermissionRequest)
+    mkdir -p "$ASK" && printf '%s %s' "$(now_ms)" "$(codex_pid)" >"$FLAG" ;;
+  PostToolUse)
+    # only an ask older than a moment (not one for a call made alongside)
+    if [ -f "$FLAG" ]; then
+      made=$(cut -d' ' -f1 "$FLAG" 2>/dev/null)
+      [ $(( $(date +%s) - made / 1000 )) -ge 2 ] 2>/dev/null && rm -f "$FLAG"
+    fi ;;
+  SessionStart)
+    case "$RAW" in *'"source":"compact"'* | *'"source": "compact"'*) exit 0 ;; esac
+    nohup /bin/sh "$DIR/start.sh" "$(codex_pid)" >/dev/null 2>&1 & ;;
+  *)
+    rm -f "$FLAG" ;;
+esac
+exit 0
