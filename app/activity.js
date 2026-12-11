@@ -71,6 +71,17 @@ function codexAutoOk(c) {
     (c.permission_profile && c.permission_profile.type === 'disabled')
   )
 }
+// What a Codex call's output says, as text (a string, or input_text parts).
+function codexText(o) {
+  if (typeof o === 'string') return o
+  if (Array.isArray(o)) return o.map(x => (x && typeof x.text === 'string' ? x.text : '')).join('')
+  return ''
+}
+// Appends to a file another program keeps open raise no change event on
+// Windows (the Codex app keeps its rollout open), so recent rollouts are also
+// checked for growth this often.
+const POLL_MS = 1000
+const POLL_DAYS = 3
 // A call that waits for the person: a question, or a Codex escalation.
 const isAsk = p => (p.codex ? isCodexQuestion(p.name) || p.escalate : isQuestion(p.name))
 
@@ -141,7 +152,9 @@ class Activity extends EventEmitter {
     let s = this.sessions.get(file)
     if (!s && this.owner && !this.ownerSeen && this.isOwner(file)) this.ownerSeen = true
     if (!s) {
-      s = { busy: false, last: 0, pending: new Map(), tools: 0, isSub: /[\\/]subagents[\\/]/.test(file) }
+      // cells: Codex scripts that asked to leave the sandbox and went on in the
+      // background (cell id -> when they asked), until one says it finished
+      s = { busy: false, last: 0, pending: new Map(), cells: new Map(), tools: 0, isSub: /[\\/]subagents[\\/]/.test(file) }
       this.sessions.set(file, s)
     }
     return s
@@ -150,6 +163,7 @@ class Activity extends EventEmitter {
   start() {
     this.addRoot(this.root)
     this.timer = setInterval(() => this.tick(), TICK_MS)
+    this.poller = setInterval(() => this.pollCodex(), POLL_MS)
     this.tick()
   }
 
@@ -190,6 +204,7 @@ class Activity extends EventEmitter {
       w.watcher?.close()
     }
     clearInterval(this.timer)
+    clearInterval(this.poller)
   }
 
   primeOffsets(dir) {
@@ -237,6 +252,15 @@ class Activity extends EventEmitter {
     const lines = ((this.partial.get(file) ?? '') + text).split('\n')
     this.partial.set(file, lines.pop() ?? '')
     for (const line of lines) this.onLine(file, line)
+  }
+
+  // Recent Codex rollouts that grew since last read (see POLL_MS).
+  pollCodex() {
+    const since = this.now() - POLL_DAYS * 24 * 60 * 60 * 1000
+    for (const file of [...this.offsets.keys()]) {
+      const m = /^rollout-(\d{4})-(\d{2})-(\d{2})T/.exec(path.basename(file))
+      if (m && Date.UTC(+m[1], +m[2] - 1, +m[3] + 1) >= since) this.readNew(file)
+    }
   }
 
   // A Codex conversation already going when DA started: the turn_context that
@@ -289,6 +313,7 @@ class Activity extends EventEmitter {
       if (content.some(c => c && c.type === 'text' && /^\[Request interrupted by user/.test(c.text || ''))) {
         s.busy = false
         s.pending.clear()
+        s.cells.clear()
         s.tools = 0
         s.last = t
         return
@@ -315,6 +340,7 @@ class Activity extends EventEmitter {
       if (m.stop_reason === 'end_turn' || m.stop_reason === 'stop_sequence') {
         s.busy = false
         s.pending.clear()
+        s.cells.clear()
         if (!s.isSub && s.tools > 0 && mine) this.partyUntil = t + PARTY_MS
         s.tools = 0
       }
@@ -339,6 +365,7 @@ class Activity extends EventEmitter {
       } else if (type === 'task_complete' || type === 'turn_aborted') {
         s.busy = false
         s.pending.clear()
+        s.cells.clear()
         if (type === 'task_complete' && s.tools > 0 && mine) this.partyUntil = t + PARTY_MS
         s.tools = 0
         s.last = t
@@ -360,11 +387,26 @@ class Activity extends EventEmitter {
       const name = p.name || (type === 'local_shell_call' ? 'local_shell' : '')
       // a command that asks to run outside the sandbox waits for the person's Allow
       const escalate = !s.autoOk && CODEX_ESCALATE.test(String(p.input || '') + String(p.arguments || ''))
-      s.pending.set(p.call_id || p.id || String(t), { name, at: t, codex: true, escalate })
+      // waiting on a script that went on in the background: which one
+      let cell
+      if (name === 'wait') {
+        try {
+          cell = JSON.parse(p.arguments || '{}').cell_id
+        } catch {}
+      }
+      s.pending.set(p.call_id || p.id || String(t), { name, at: t, codex: true, escalate, cell })
       s.tools += 1
       if (!isCodexQuestion(name) && mine) this.energy = Math.min(10, this.energy + codexWeight(name))
     } else if (CODEX_OUTPUT.test(type)) {
+      const was = s.pending.get(p.call_id)
       s.pending.delete(p.call_id)
+      const text = codexText(p.output)
+      if (was && was.escalate) {
+        // "Script running with cell ID g14:8": it went on in the background, the
+        // Allow it asked for may still be on screen. Keep waiting on that cell.
+        const m = /^Script running with cell ID (\S+)/.exec(text)
+        if (m) s.cells.set(m[1], was.at)
+      } else if (was && was.cell && !/^Script running/.test(text)) s.cells.delete(was.cell)
     } else if (mine && (type === 'reasoning' || (type === 'message' && p.role === 'assistant'))) {
       this.energy = Math.min(10, this.energy + 0.12)
     }
@@ -381,9 +423,10 @@ class Activity extends EventEmitter {
     let longShell = false
     for (const [file, s] of this.sessions) {
       // (a question or an Allow writes nothing while it waits: not stuck)
-      if (s.busy && t - s.last > ([...s.pending.values()].some(isAsk) ? ASK_WAIT_MS : STUCK_MS)) {
+      if (s.busy && t - s.last > ([...s.pending.values()].some(isAsk) || s.cells.size ? ASK_WAIT_MS : STUCK_MS)) {
         s.busy = false
         s.pending.clear()
+        s.cells.clear()
       }
       if (!s.busy) {
         // Forget sessions quiet for an hour, so a buddy left running for days stays small.
@@ -395,10 +438,10 @@ class Activity extends EventEmitter {
       }
       if (!this.counts(file)) continue // another conversation: not the one followed
       const pend = [...s.pending.values()]
-      const asks = pend.filter(isAsk)
+      const asks = pend.filter(isAsk).map(p => p.at).concat([...s.cells.values()])
       if (asks.length) {
         waiting = true
-        const from = Math.min(...asks.map(p => p.at))
+        const from = Math.min(...asks)
         waitFrom = waitFrom ? Math.min(waitFrom, from) : from
       } else busy = true
       if (pend.some(p => (p.codex ? isCodexShell(p.name) : isShell(p.name)) && t - p.at > LONG_TOOL_MS)) longShell = true
