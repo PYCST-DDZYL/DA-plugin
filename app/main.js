@@ -270,8 +270,11 @@ function checkPids() {
 // its chats, so the next $DA or /DA brings it up at once (activity 'summon')
 // instead of waiting for the model to run the start script. Windows only:
 // elsewhere it can't tell when Codex is in front, so it would never hide.
+// Windows: any buddy waits like that once its sessions end (hidden unless
+// "show in every app" is on), so $DA from ChatGPT Work or Chat, which can't
+// start it from their sandbox, still finds it. It leaves only when told to.
 function waitsForCodex() {
-  return codexDirs.size > 0 && process.platform === 'win32' && !snapshotMode
+  return process.platform === 'win32' && !snapshotMode
 }
 // Follow the Codex app again once it runs (its codex.exe app-server).
 let adopting = false
