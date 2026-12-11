@@ -82,6 +82,17 @@ function codexText(o) {
 // checked for growth this often.
 const POLL_MS = 1000
 const POLL_DAYS = 3
+// The person calling DA in a Codex chat: $DA, the app's [$da-plugin:DA](...)
+// link, or /DA at the start (the same test as codex/hook.ps1).
+const DA_CALL = /(^|[\s[(])\$(da-plugin:)?da(\]|\s|$)|^\s*\/da(\s|$)/i
+function codexCallsDa(p) {
+  if (p.role !== 'user' || !Array.isArray(p.content)) return false
+  return p.content.some(c => {
+    const t = c && typeof c.text === 'string' ? c.text : ''
+    // the instructions and context Codex adds as "user" parts are not the person
+    return t && !/^\s*(<|# AGENTS\.md)/.test(t) && DA_CALL.test(t)
+  })
+}
 // A call that waits for the person: a question, or a Codex escalation.
 const isAsk = p => (p.codex ? isCodexQuestion(p.name) || p.escalate : isQuestion(p.name))
 
@@ -373,6 +384,9 @@ class Activity extends EventEmitter {
       }
       return
     }
+    // $DA or /DA typed in a Codex chat: show up now, without waiting for the
+    // model to run the start script (it is written as the turn starts).
+    if (type === 'message' && codexCallsDa(p)) this.emit('summon', file)
     // A tool call means a turn is running, even if its task_started went by
     // before this buddy was watching (called up with /DA mid-turn). Other
     // lines outside a turn are left alone.

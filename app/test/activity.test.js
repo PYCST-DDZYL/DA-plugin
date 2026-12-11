@@ -447,6 +447,24 @@ test('Codex: lines appended to a rollout the app keeps open are still read', () 
   fs.rmSync(dir, { recursive: true, force: true })
 })
 
+test('Codex: $DA or /DA typed in a chat calls DA up at once', () => {
+  const h = harness()
+  const F = 'C:/x/sessions/rollout-4.jsonl'
+  const got = []
+  h.a.on('summon', f => got.push(f))
+  const user = text => h.a.onLine(F, JSON.stringify({ type: 'response_item', payload: { type: 'message', role: 'user', content: [{ type: 'input_text', text }] } }))
+  user('# AGENTS.md instructions\nType $DA to call it')
+  user('<environment_context>$DA</environment_context>')
+  user('fix the /da route')
+  user('echo $dashboard')
+  h.a.onLine(F, JSON.stringify({ type: 'response_item', payload: { type: 'message', role: 'assistant', content: [{ type: 'output_text', text: '$DA' }] } }))
+  assert.deepStrictEqual(got, [])
+  user('[$da-plugin:DA](<D:\\x (1)\\SKILL.md>)\n')
+  user('/DA')
+  user('please $DA then fix it')
+  assert.deepStrictEqual(got, [F, F, F])
+})
+
 test('a question to the person starts the "needs your click" clock', () => {
   const h = harness()
   h.prompt()
