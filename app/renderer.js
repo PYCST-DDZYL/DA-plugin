@@ -162,6 +162,30 @@ function lerp(a, b, k) {
   app.stage.addChild(idleFx)
   const ripple = new PIXI.Graphics()
   app.stage.addChild(ripple)
+  // The mouse test: is the figure itself drawn here? Not the Zs, notes,
+  // bubbles, ripples or shadow drawn round it: the figure alone is drawn into
+  // a texture of its own (again at most every 40ms) and read there.
+  let hitRT = null
+  let hitAt = -1
+  modelAt = (x, y) => {
+    const r = app.renderer.resolution
+    const W = app.screen.width, H = app.screen.height
+    if (!hitRT || hitRT.width !== W || hitRT.height !== H || hitRT.resolution !== r) {
+      if (hitRT) hitRT.destroy(true)
+      hitRT = PIXI.RenderTexture.create({ width: W, height: H, resolution: r })
+      hitAt = -1
+    }
+    const now = performance.now()
+    if (now - hitAt > 40) {
+      app.renderer.render(model, { renderTexture: hitRT, clear: true, skipUpdateTransform: true })
+      hitAt = now
+    }
+    app.renderer.renderTexture.bind(hitRT)
+    const gl = app.renderer.gl
+    gl.readPixels(Math.round(x * r), Math.round(y * r), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px)
+    app.renderer.renderTexture.bind(null)
+    return px[3] > 40
+  }
   // A click pokes DA where it lands.
   window.pokeAt = (x, y) => {
     const t = LEVELS[level]
@@ -869,18 +893,18 @@ let lastX = -1
 let lastY = -1
 const gear = document.getElementById('gear')
 const px = new Uint8Array(4)
-function opaqueAt(x, y) {
-  const gl = app.renderer.gl
-  const r = app.renderer.resolution
-  const H = gl.drawingBufferHeight
-  gl.readPixels(Math.round(x * r), Math.round(H - y * r - 1), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px)
-  return px[3] > 40
-}
+let modelAt = () => false // set once the model is loaded
+// Only the orange figure itself counts, at any size: its own drawn pixels.
 function onModel(x, y) {
   if (!modelReady || x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) return false
-  // A few pixels of slack, so thin edges (hair, fingers) are easy to grab.
-  const d = 4
-  return [[0, 0], [d, 0], [-d, 0], [0, d], [0, -d]].some(([dx, dy]) => opaqueAt(x + dx, y + dy))
+  // Two pixels of slack, so thin edges (hair, fingers) can still be grabbed.
+  const d = 2
+  return [[0, 0], [d, 0], [-d, 0], [0, d], [0, -d]].some(([dx, dy]) => modelAt(x + dx, y + dy))
+}
+// Near the gear (it sits just off the figure's edge): the way to it.
+function nearGear(x, y) {
+  const b = gear.getBoundingClientRect()
+  return Math.hypot(x - (b.left + b.width / 2), y - (b.top + b.height / 2)) < 70
 }
 function setOver(on) {
   if (on === over) return
