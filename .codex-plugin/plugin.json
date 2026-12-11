@@ -1,6 +1,6 @@
 {
   "name": "da-plugin",
-  "version": "1.2.3",
+  "version": "1.2.4",
   "description": "DA, a Live2D desktop buddy that sways harder the busier Codex is. Type /DA to call it.",
   "author": { "name": "PYCST-DDZYL", "url": "https://github.com/PYCST-DDZYL" },
   "homepage": "https://github.com/PYCST-DDZYL/DA-plugin",
