@@ -39,7 +39,7 @@ while ($true) {
     if (-not $primed) { continue }
     try {
       $c = (Get-CimInstance Win32_Process -Filter "ProcessId=$id" -ErrorAction Stop).CommandLine
-      if ($c -match 'da-plugin.*[\\\\/]codex[\\\\/]here[.]ps1') { [Console]::Out.WriteLine("call $id"); [Console]::Out.Flush() }
+      if ($c -match '[\\\\/]codex[\\\\/]here[.]ps1') { [Console]::Out.WriteLine("call $id"); [Console]::Out.Flush() }
     } catch {}
   }
   $primed = $true
