@@ -7,4 +7,4 @@ for f in "$dir/.summoned" "$HOME/.da-plugin/summoned"; do
     exit 0
   fi
 done
-echo 'DA is not up yet: run the start script.'
+echo 'DA is not running: run the start script.'
