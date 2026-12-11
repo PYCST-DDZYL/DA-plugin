@@ -302,11 +302,27 @@ function summonFor(file) {
   summonedAt = Date.now()
   bringToCursorScreen()
   updateVisibility()
-  try {
-    fs.mkdirSync(path.dirname(SUMMONED), { recursive: true })
-    fs.writeFileSync(SUMMONED, `${Date.now()} ${file}\n`)
-  } catch {}
+  for (const f of summonedNotes()) {
+    try {
+      fs.mkdirSync(path.dirname(f), { recursive: true })
+      fs.writeFileSync(f, `${Date.now()} ${file}\n`)
+    } catch {}
+  }
   if (!claudePids.size) adoptCodex()
+}
+// Where the note goes: ~/.da-plugin, and beside the check script in each copy
+// of the plugin Codex installed (codex/.summoned). Codex's sandbox reads the
+// plugin's own folder, but may not let the script into the user's home.
+function summonedNotes() {
+  const notes = [SUMMONED]
+  const versions = codexHome && path.join(codexHome, 'plugins', 'cache', 'da-plugin', 'da-plugin')
+  try {
+    for (const v of fs.readdirSync(versions)) {
+      const dir = path.join(versions, v, 'codex')
+      if (fs.existsSync(path.join(dir, 'here.ps1'))) notes.push(path.join(dir, '.summoned'))
+    }
+  } catch {}
+  return notes
 }
 function claudeInFront() {
   if (fgPid === process.pid) return true // the buddy itself
@@ -547,9 +563,11 @@ app.whenReady().then(() => {
   app.on('before-quit', () => {
     quitting = true
     // gone: the $DA skill must not take an earlier call's note for "DA is here"
-    try {
-      fs.unlinkSync(SUMMONED)
-    } catch {}
+    for (const f of summonedNotes()) {
+      try {
+        fs.unlinkSync(f)
+      } catch {}
+    }
     flushConfig()
     for (const t of timers) clearInterval(t)
     activity.stop()

@@ -1,8 +1,10 @@
 #!/bin/sh
 # DA plugin, Codex (macOS / Linux): did DA already come up? See here.ps1.
-f="$HOME/.da-plugin/summoned"
-if [ -f "$f" ] && [ -n "$(find "$f" -mmin -2 2>/dev/null)" ]; then
-  echo 'DA is here: drag to move, scroll to resize, right-click for settings.'
-else
-  echo 'DA is not up yet: run the start script.'
-fi
+dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+for f in "$dir/.summoned" "$HOME/.da-plugin/summoned"; do
+  if [ -f "$f" ] && [ -n "$(find "$f" -mmin -2 2>/dev/null)" ]; then
+    echo 'DA is here: drag to move, scroll to resize, right-click for settings.'
+    exit 0
+  fi
+done
+echo 'DA is not up yet: run the start script.'
