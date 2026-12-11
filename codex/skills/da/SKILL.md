@@ -1,6 +1,6 @@
 ---
 name: DA
-description: 'Bring DA, the desktop buddy from the DA plugin, onto the screen. Use when the user types $DA (or /DA), or asks to show, call or bring back DA (for example when it did not appear or was closed). No need to open this file (the sandbox may not let you read it): just run the start script (start.ps1 or start.sh, two folders up from this skill''s folder: <plugin root>/codex) outside the sandbox (ask for escalation: it opens a window), and report the one line it prints. Windows: powershell -NoProfile -ExecutionPolicy Bypass -File "<plugin root>/codex/start.ps1". macOS / Linux: sh "<plugin root>/codex/start.sh".'
+description: 'Bring DA, the desktop buddy from the DA plugin, onto the screen. Use when the user types $DA (or /DA), or asks to show, call or bring back DA (for example when it did not appear or was closed). If a DA plugin note in this turn says DA is already on the screen, run nothing and just say so in one line. Otherwise, no need to open this file (the sandbox may not let you read it): just run the start script (start.ps1 or start.sh, two folders up from this skill''s folder: <plugin root>/codex) outside the sandbox (ask for escalation: it opens a window), and report the one line it prints. Windows: powershell -NoProfile -ExecutionPolicy Bypass -File "<plugin root>/codex/start.ps1". macOS / Linux: sh "<plugin root>/codex/start.sh".'
 ---
 
 # DA

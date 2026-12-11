@@ -1,6 +1,7 @@
 #!/bin/sh
 # DA plugin, Codex hooks (macOS, Linux). Same as hook.ps1: one script for every
-# event in codex/hooks.json. Prints nothing and always exits 0.
+# event in codex/hooks.json. Prints nothing, except a note for the model when
+# the prompt is a $DA call (the hook opens the buddy itself), and always exits 0.
 EVENT=${1:-}
 DIR=$(cd "$(dirname "$0")" && pwd)
 RAW=$(cat 2>/dev/null || true)
@@ -47,6 +48,16 @@ case "$EVENT" in
     CP=$(codex_pid)
     mkdir -p "$ASK" && printf '%s' "$CP" >"$PIDF"
     nohup /bin/sh "$DIR/start.sh" "$CP" "${TP:-$SID}" auto >/dev/null 2>&1 & ;;
+  UserPromptSubmit)
+    rm -f "$FLAG"
+    PR=$(printf '%s' "$RAW" | sed -n 's/.*"prompt"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)
+    if printf '%s' "$PR" | grep -Eiq '(^|[[:space:][(])[$/](da-plugin:)?da(]|[[:space:]]|$)'; then
+      TP=$(printf '%s' "$RAW" | sed -n 's/.*"transcript_path"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)
+      CP=$(cat "$PIDF" 2>/dev/null)
+      [ -n "$CP" ] || CP=$(codex_pid)
+      nohup /bin/sh "$DIR/start.sh" "$CP" "${TP:-$SID}" >/dev/null 2>&1 &
+      printf '%s' '{"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"DA plugin: DA has already been brought onto the screen for this conversation. Do not run the start script or anything else; just reply with one short line saying DA is here (drag to move, scroll to resize, right-click for settings)."}}'
+    fi ;;
   SessionEnd)
     rm -f "$FLAG" "$PIDF" ;;
   *)
