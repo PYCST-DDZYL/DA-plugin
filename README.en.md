@@ -14,7 +14,7 @@
 
 - The busier the AI gets, the harder DA wobbles; it celebrates when the work is done
 - When the AI waits for you to allow something, DA knocks on the screen; wait longer and it bounces, longer still and it falls asleep
-- When idle it now and then looks around, winks, hums a tune or blows bubble gum
+- When idle it now and then looks around, winks, hums a tune, blows bubble gum or dozes off
 - Click it and it reacts
 - With several conversations open, it follows the one it was called up from; type `/DA` in another to switch
 
