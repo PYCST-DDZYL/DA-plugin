@@ -501,6 +501,32 @@ test('Codex: a Plan mode question asked from inside a script waits for the click
   assert.strictEqual(a.waitingSince, 0)
 })
 
+test('Codex: an async question card knocks until answered, even after the turn ends', () => {
+  let now = 1_000_000
+  const a = new Activity({ root: 'x', now: () => now })
+  const F = 'rollout-2026-01-01T00-00-00-aq.jsonl'
+  const line = o => a.onLine(F, JSON.stringify(o))
+  line({ type: 'turn_context', payload: { approval_policy: 'on-request', approvals_reviewer: 'user' } })
+  line({ type: 'event_msg', payload: { type: 'task_started' } })
+  line({ type: 'response_item', payload: { type: 'function_call', call_id: 'cq', name: 'request_user_input_async', arguments: '{"questions":[{"title":"Go on?","options":["Yes","No"]}]}' } })
+  line({ type: 'response_item', payload: { type: 'function_call_output', call_id: 'cq', output: '{"accepted":true}' } })
+  line({ type: 'response_item', payload: { type: 'function_call', call_id: 's1', name: 'sleep', arguments: '{"duration_ms":60000}' } })
+  now += 5000
+  a.tick()
+  assert.strictEqual(a.waitingSince, 1_000_000)
+  line({ type: 'event_msg', payload: { type: 'task_complete' } })
+  now += 5000
+  a.tick()
+  assert.strictEqual(a.waitingSince, 1_000_000)
+  // context Codex adds is not an answer
+  line({ type: 'response_item', payload: { type: 'message', role: 'user', content: [{ type: 'input_text', text: '<environment_context>x</environment_context>' }] } })
+  a.tick()
+  assert.strictEqual(a.waitingSince, 1_000_000)
+  line({ type: 'response_item', payload: { type: 'message', role: 'user', content: [{ type: 'input_text', text: '<send_user_message_question_reply>\n[{"questionItemId":"[\\"request_user_input_async\\",\\"cq\\",0]","answer":"Yes"}]\n</send_user_message_question_reply>' }] } })
+  a.tick()
+  assert.strictEqual(a.waitingSince, 0)
+})
+
 test('a question to the person starts the "needs your click" clock', () => {
   const h = harness()
   h.prompt()

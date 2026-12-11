@@ -81,6 +81,8 @@ function codexText(o) {
 // Windows (the Codex app keeps its rollout open), so recent rollouts are also
 // checked for growth this often.
 const POLL_MS = 300
+// a question card left unanswered this long is taken as gone
+const QUESTION_STALE_MS = 30 * 60 * 1000
 const POLL_DAYS = 3
 // The person calling DA in a Codex chat: $DA, the app's [$da-plugin:DA](...)
 // link, or /DA at the start (the same test as codex/hook.ps1).
@@ -120,6 +122,11 @@ class Activity extends EventEmitter {
     this.primed = new Set() // files that were there when DA started, read from their end
     this.partial = new Map()
     this.sessions = new Map() // file -> session
+    // Codex question cards still on screen: file -> Map(call id -> when asked).
+    // The card is "async": the call returns at once, the card stays until the
+    // person answers (a <send_user_message_question_reply> message), even
+    // after the turn ends.
+    this.questions = new Map()
     this.energy = 0
     this.shown = IDLE // working level on screen (1..4), or IDLE
     this.lastStep = 0
@@ -396,6 +403,16 @@ class Activity extends EventEmitter {
       }
       return
     }
+    if (type === 'message' && p.role === 'user' && this.questions.has(file)) {
+      const q = this.questions.get(file)
+      const text = (Array.isArray(p.content) ? p.content : []).map(c => (c && c.text) || '').join(' ')
+      if (/<send_user_message_question_reply>/.test(text)) {
+        const answered = [...q.keys()].filter(id => text.includes(id))
+        if (answered.length) for (const id of answered) q.delete(id)
+        else q.clear()
+      } else if (!isCodexContext(p)) q.clear() // typed something instead
+      if (!q.size) this.questions.delete(file)
+    }
     // $DA or /DA typed in a Codex chat: show up now, without waiting for the
     // model to run the start script (it is written as the turn starts).
     if (type === 'message' && p.role === 'user' && !isCodexContext(p)) {
@@ -436,6 +453,10 @@ class Activity extends EventEmitter {
       const was = s.pending.get(p.call_id)
       s.pending.delete(p.call_id)
       const text = codexText(p.output)
+      if (was && /^request_user_input_async/.test(was.name) && /"accepted"\s*:\s*true/.test(text)) {
+        if (!this.questions.has(file)) this.questions.set(file, new Map())
+        this.questions.get(file).set(p.call_id, was.at)
+      }
       if (was && was.escalate) {
         // "Script running with cell ID g14:8": it went on in the background, the
         // Allow it asked for may still be on screen. Keep waiting on that cell.
@@ -480,6 +501,19 @@ class Activity extends EventEmitter {
         waitFrom = waitFrom ? Math.min(waitFrom, from) : from
       } else busy = true
       if (pend.some(p => (p.codex ? isCodexShell(p.name) : isShell(p.name)) && t - p.at > LONG_TOOL_MS)) longShell = true
+    }
+
+    // Codex question cards still waiting, whether or not a turn runs.
+    for (const [file, q] of this.questions) {
+      for (const [id, at] of q) if (t - at > QUESTION_STALE_MS) q.delete(id)
+      if (!q.size) {
+        this.questions.delete(file)
+        continue
+      }
+      if (!this.counts(file)) continue
+      waiting = true
+      const from = Math.min(...q.values())
+      waitFrom = waitFrom ? Math.min(waitFrom, from) : from
     }
 
     // Working level, one step at a time.
