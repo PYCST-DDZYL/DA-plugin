@@ -108,6 +108,8 @@ async function unflag($: EngineInterface, id?: string) {
 const SETTLED_MS = 1500
 // Questions to the person (pick an option, approve a plan) have their own look.
 const QUESTION = /^(AskUserQuestion|ExitPlanMode)$/
+// The key of this process's "the session waits on the person" file, once made.
+let stateKey = ''
 
 export const register: Register = on => {
   on('tool.check', async ($, e, next) => {
@@ -127,24 +129,28 @@ export const register: Register = on => {
       // checked alongside it, though (calls made together are checked within
       // moments of each other, while the question is still on screen).
       const now = Date.now()
-      for (const [k, at] of [...asking]) if (k !== 'state' && now - at > SETTLED_MS) await unflag($, k)
+      for (const [k, at] of [...asking]) if (k !== stateKey && now - at > SETTLED_MS) await unflag($, k)
     }
     return r
   }).catch(($, e, next) => next(e)) // never in the way of the verdict
   // Anything else that waits on the person: a settings hook's "confirm this
   // command", a sandbox request, a dialog, a question. The session says it
-  // waits; one file, 'state', stands for it until the session moves on.
+  // waits; one file stands for it until the session moves on. Its name holds
+  // this Claude Code's pid: several Claude Codes share the plugin's folder, and
+  // one moving on must not take away another's knock.
   on('session.state', async ($, e, next) => {
     if (e.status === 'waiting') {
-      if (!asking.has('state')) {
+      if (!stateKey || !asking.has(stateKey)) {
         const dir = await claudeDir($).catch(() => undefined)
         if (dir) {
-          asking.set('state', Date.now())
           const pid = (await $.process.hookEnv().catch(() => ({}) as Record<string, string | undefined>)).CLAUDE_PID || ''
-          await $.fs.write(`${dir}/${flagName('state')}`, `${Date.now()} ${pid}`).catch(() => asking.delete('state'))
+          stateKey ||= `state-${pid || Math.random().toString(36).slice(2, 10)}`
+          const key = stateKey
+          asking.set(key, Date.now())
+          await $.fs.write(`${dir}/${flagName(key)}`, `${Date.now()} ${pid}`).catch(() => asking.delete(key))
         }
       }
-    } else if (asking.has('state')) await unflag($, 'state')
+    } else if (stateKey && asking.has(stateKey)) await unflag($, stateKey)
     return next(e)
   }).catch(($, e, next) => next(e))
   // Allowed: the call starts to run.

@@ -29,6 +29,10 @@ function machine(on: any, opts: { platform: string; installed: boolean; failSetu
     files.set(e.path, e.text)
     return { value: undefined }
   })
+  on('fs.remove', (_: any, e: { path: string }) => {
+    files.delete(e.path)
+    return { value: undefined }
+  })
   on('process.run', (_: any, e: { argv: readonly string[]; init?: { cwd?: string } }) => {
     runs.push({ argv: e.argv, cwd: e.init?.cwd })
     const cmd = e.argv.join(' ')
@@ -40,7 +44,7 @@ function machine(on: any, opts: { platform: string; installed: boolean; failSetu
     if (e.argv[0] === 'wscript.exe' && opts.failWscript) return { value: { exitCode: 1, stdout: '', stderr: 'Windows Script Host is disabled' } }
     return { value: { exitCode: 0, stdout: '', stderr: '' } }
   })
-  return { runs, toasts, specs }
+  return { runs, toasts, specs, files }
 }
 
 test('Windows, first run: installs with PowerShell, then launches with the session pid', async ($, on) => {
@@ -112,3 +116,24 @@ test('a new session registers /DA and starts the buddy', async ($, on) => {
   expect(specs[0].name).toBe('DA')
 })
 
+
+test('waiting on the person knocks: one file per Claude Code, gone once the session moves on', async ($, on) => {
+  const m = machine(on, { platform: 'windows', installed: true })
+  on('session.state', (_: any, e: any) => ({ status: e.status }))
+  const flags = () => [...m.files.keys()].filter(k => /[\\/]app[\\/]\.da-ask-/.test(k))
+  await $.session.state({ status: 'waiting', waitingFor: 'permission prompt' })
+  expect(flags().length).toBe(1)
+  expect(flags()[0]).toContain('.da-ask-state-4242')
+  expect(m.files.get(flags()[0])).toContain(' 4242')
+  // still waiting (a burst folding to the same state): no second file, same start
+  const first = m.files.get(flags()[0])
+  await $.session.state({ status: 'waiting', waitingFor: 'dialog open' })
+  expect(flags().length).toBe(1)
+  expect(m.files.get(flags()[0])).toBe(first)
+  await $.session.state({ status: 'busy' })
+  expect(flags().length).toBe(0)
+  await $.session.state({ status: 'waiting', waitingFor: 'input needed' })
+  expect(flags().length).toBe(1)
+  await $.session.state({ status: 'idle' })
+  expect(flags().length).toBe(0)
+})
