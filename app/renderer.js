@@ -85,8 +85,11 @@ let logoK = 0
 // Idle (level 0): now and then, every 15 to 30 seconds, one small act, never
 // the same twice running; the plain idle sway in between. A look around, a
 // wink at you, a hummed tune (notes float up), a bubble-gum bubble that
-// grows and pops on its face.
-const IDLE = { gapMin: 15, gapMax: 30, first: 10, len: { look: 3.4, wink: 1.5, hum: 5.5, gum: 5 } }
+// grows and pops on its face, a snooze (dozes off: Zs and a nose bubble, as
+// when asleep; the bubble pops and wakes it with a start).
+const IDLE = { gapMin: 15, gapMax: 30, first: 10, len: { look: 3.4, wink: 1.5, hum: 5.5, gum: 5, snore: 8.5 } }
+const SNORE_WAKE = 6.6 // when, in the snooze, the bubble pops
+let napping = false
 let idleAct = null // { kind, t, len, notes: [], noteNext }
 let idleWait = IDLE.first
 let idleLast = null
@@ -534,7 +537,8 @@ function lerp(a, b, k) {
       }
       return
     }
-    const grow = (n + f) / SLEEP.popEvery
+    // (in a snooze, which is short, it grows faster)
+    const grow = napping ? Math.min(1, sleepT / 4.5) : (n + f) / SLEEP.popEvery
     const r = W * (0.05 + 0.16 * grow + 0.06 * (0.5 - 0.5 * Math.cos(f * Math.PI * 2))) * Math.min(1, (sleepK - 0.5) * 4)
     const cx = nx + r * 0.9
     const cy = ny + r * 0.15
@@ -627,7 +631,10 @@ function lerp(a, b, k) {
       up = Math.min(BOUNCE.height * window.innerHeight, room) * air
     }
     // Asleep: breathing, the chest (and all) rising and falling slowly.
-    const asleep = !!target.sleep
+    // A snooze (an idle act) is a short sleep: the same eyes, breaths, Zs and bubble.
+    const nap = !!idleAct && idleAct.kind === 'snore' && level === 0 && !poke && idleAct.t > 0.2 && idleAct.t < SNORE_WAKE
+    const asleep = !!target.sleep || nap
+    napping = nap && !target.sleep
     sleepK = lerp(sleepK, asleep ? 1 : 0, ease(asleep ? 0.25 : 0.0005))
     sleepT = asleep ? sleepT + dt : 0
     const breath = Math.sin((sleepT / SLEEP.breath) * Math.PI * 2 - Math.PI / 2) // -1 in, 1 out
@@ -740,13 +747,31 @@ function lerp(a, b, k) {
         pk.brow = Math.max(pk.brow, popped)
         pk.squeeze = Math.max(pk.squeeze, t > 3.3 && t < 3.45 ? 0.9 * K : 0)
         pk.k *= 1 - 0.02 * (t > 3.3 ? Math.exp(-(t - 3.3) * 6) : 0)
+      } else if (idleAct.kind === 'snore') {
+        // dozing off: head drooping to one side (eyes, breaths, Zs and the
+        // nose bubble come from the sleep, see nap); the bubble pops: a
+        // jolt, eyes wide, brows up, a look left and right; back to normal
+        const droop = env(t, 1.2, SNORE_WAKE, 0.25) * K
+        pk.az += 0.38 * droop
+        pk.ay -= 0.3 * droop
+        const w = t - SNORE_WAKE
+        if (w > 0) {
+          const jolt = w < 0.08 ? w / 0.08 : Math.exp(-(w - 0.08) * 7)
+          pk.ky *= 1 + 0.06 * jolt * K
+          pk.kx *= 1 - 0.03 * jolt * K
+          pk.wake = Math.max(pk.wake, (w < 0.1 ? w / 0.1 : 1) * K)
+          pk.brow = Math.max(pk.brow, env(w, 0.1, 1.0, 0.5) * K)
+          pk.lookX += (w > 0.3 && w < 1.5 ? Math.sin(((w - 0.3) / 1.2) * Math.PI * 2) * 0.8 : 0) * K
+        }
       }
     }
     place((1 + KNOCK.lean * lean + KNOCK.tapLean * tap) * pk.k, kx * pk.kx, ky * pk.ky, up)
     drawIdle(dt)
     drawKnockMarks(tap)
     const sleepPoke = poke && poke.mood === 'sleep' ? poke.t : -1
-    drawSleep(dt, asleep && pk.wake < 0.2, sleepPoke >= 0, sleepPoke >= 0 && sleepPoke < 0.25 ? sleepPoke / 0.25 : -1)
+    const napWake = idleAct && idleAct.kind === 'snore' ? idleAct.t - SNORE_WAKE : -1
+    const popAt = sleepPoke >= 0 ? (sleepPoke < 0.25 ? sleepPoke / 0.25 : -1) : napWake >= 0 && napWake < 0.25 ? napWake / 0.25 : -1
+    drawSleep(dt, asleep && pk.wake < 0.2, sleepPoke >= 0 || napWake >= 0, popAt)
     // the poke's ripple: two rings spreading out from the finger, like on glass
     ripple.clear()
     if (poke && poke.t < 0.6) {
