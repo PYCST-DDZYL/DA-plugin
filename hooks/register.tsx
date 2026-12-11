@@ -71,6 +71,9 @@ async function launch($: EngineInterface, summon = false): Promise<string | unde
     .then(i => i.transcriptPath)
     .catch(() => '')
   if (transcript && env.CLAUDE_PID) pid.push(`--session=${transcript}`)
+  // where this session's "needs your click" flags go (claudeDir): a buddy
+  // started from another copy (Codex's) looks there too
+  pid.push(`--ask-dir=${app}`)
   if (summon) pid.push('--summon')
   if (o !== 'windows') {
     const r = await $.process.run(['/bin/sh', '-c', 'nohup "$0" "$@" >/dev/null 2>&1 &', electronPath(app, o), app, ...pid], { cwd: app, timeoutMs: 15000 })

@@ -14,7 +14,7 @@ const LOCK = {
   version: app.getVersion(),
   exe: process.execPath,
   app: app.getAppPath(),
-  argv: process.argv.filter(a => /^--(claude-(pid|dir)|codex-home|session)=|^--summon$/.test(a)),
+  argv: process.argv.filter(a => /^--(claude-(pid|dir)|codex-home|session|ask-dir)=|^--summon$/.test(a)),
 }
 // Started by an older buddy that is handing over: wait for it to be gone.
 const afterPid = Number((/^--after-pid=(\d+)$/.exec(process.argv.find(a => a.startsWith('--after-pid=')) || '') || [])[1])
@@ -219,7 +219,15 @@ function addConvs(argv, pid) {
     setOwner(o, o > 0 ? convs.get(o)?.key : arg('owner-key'))
   } else pickOwner()
 }
+// Where Claude Code sessions put their "needs your click" flags: their copy
+// of the plugin's app folder (--ask-dir), which is not this copy's when this
+// buddy was started from Codex's.
+const askDirs = new Set()
 function addPids(argv) {
+  for (const a of argv) {
+    const m = /^--ask-dir=(.+)$/.exec(a)
+    if (m) askDirs.add(path.resolve(m[1]))
+  }
   addDirs(argv)
   addCodex(argv)
   let first = 0
@@ -447,18 +455,24 @@ const ASK_SHOW_MS = 1000 // calls allowed on their own pass within this: no knoc
 const ASK_STALE_MS = 30 * 60 * 1000 // left by a session that is gone
 let asking = 0 // 0, or the level the oldest open ask has reached
 const askLevel = age => (age < ASK_SHOW_MS ? 0 : age >= ASK_SLEEP_MS ? ASK_SLEEP : age >= ASK_BOUNCE_MS ? ASK_BOUNCE : ASK)
-const ASK_SHARED = path.join(require('os').homedir(), '.da-plugin', 'ask')
+const ASK_SHARED = path.join(os.homedir(), '.da-plugin', 'ask')
+const CLAUDE_CACHE = path.join(os.homedir(), '.claude', 'plugins', 'cache', 'da-plugin', 'da-plugin')
 function checkAsk() {
   // Here, and beside here: after an update the sessions write into the new
   // version's folder (plugins/cache/<market>/<plugin>/<version>/app) while
   // this buddy may still be running from the old one.
   // Codex sessions write theirs to ~/.da-plugin/ask (codex/hook.*), so any
   // copy of the buddy (Claude Code's or Codex's) sees them.
-  let dirs = [__dirname, ASK_SHARED]
-  try {
-    const versions = path.join(__dirname, '..', '..')
-    dirs = dirs.concat(fs.readdirSync(versions).map(v => path.join(versions, v, 'app')).filter(d => path.resolve(d) !== path.resolve(__dirname)))
-  } catch {}
+  // Claude Code sessions that started before this buddy did (it was started
+  // from Codex, or restarted) never named their folder: look in Claude Code's
+  // usual plugin folder too.
+  let dirs = [__dirname, ASK_SHARED, ...askDirs]
+  for (const versions of [path.join(__dirname, '..', '..'), CLAUDE_CACHE]) {
+    try {
+      dirs = dirs.concat(fs.readdirSync(versions).map(v => path.join(versions, v, 'app')))
+    } catch {}
+  }
+  dirs = [...new Set(dirs.map(d => path.resolve(d)))]
   const now = Date.now()
   let on = 0
   for (const d of dirs) {
@@ -483,6 +497,7 @@ function checkAsk() {
   // the followed conversation's transcript (needs no hook): the same steps.
   if (activity && activity.waitingSince) on = Math.max(on, askLevel(now - activity.waitingSince))
   if (on !== asking) {
+    if (process.env.WOBBLE_DEBUG) fs.appendFileSync(process.env.WOBBLE_DEBUG, `${new Date().toISOString()} ask ${on}\n`)
     asking = on
     sendLevel()
   }
@@ -630,6 +645,7 @@ function handOver(data) {
     const pids = [...claudePids.keys()].map(p => `--claude-pid=${p}`).concat(
       [...claudeDirs].map(d => `--claude-dir=${d}`),
       [...codexDirs].map(d => `--codex-home=${d}`),
+      [...askDirs].map(d => `--ask-dir=${d}`),
       [...convs].map(([p, c]) => `--conv=${p}=${c.key}`),
       ownerPid ? [`--owner=${ownerPid}`] : [],
       ownerPid === -1 && ownerKey ? [`--owner-key=${ownerKey}`] : [],
