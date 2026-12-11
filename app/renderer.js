@@ -923,6 +923,12 @@ function track(x, y, target) {
     clearTimeout(leaveTimer)
     leaveTimer = null
     setOver(true)
+  } else if (over && !nearGear(x, y)) {
+    // Off the figure, and not on the way to the gear: let go at once, so the
+    // empty corners never take a click or a drag.
+    clearTimeout(leaveTimer)
+    leaveTimer = null
+    setOver(false)
   } else if (over && !leaveTimer) {
     // A short grace period: the gear sits just off the figure's edge.
     leaveTimer = setTimeout(() => {
@@ -971,7 +977,7 @@ let dragging = false
 // A click that hardly moves and lets go soon is a poke, not a drag.
 let press = null
 canvas.addEventListener('mousedown', e => {
-  if (e.button !== 0 || !over) return
+  if (e.button !== 0 || !over || !onModel(e.offsetX, e.offsetY)) return
   press = { x: e.screenX, y: e.screenY, cx: e.offsetX, cy: e.offsetY, t: performance.now() }
   dragging = true
   canvas.classList.add('dragging')
@@ -994,13 +1000,13 @@ window.addEventListener('mouseup', e => {
 })
 canvas.addEventListener('wheel', e => {
   e.preventDefault()
-  if (!over) return
+  if (!over || !onModel(e.offsetX, e.offsetY)) return
   buddy.zoom(e.deltaY < 0 ? 1 : -1)
   setTimeout(placeGear, 120)
 }, { passive: false })
 canvas.addEventListener('contextmenu', e => {
   e.preventDefault()
-  if (over) buddy.menu()
+  if (over && onModel(e.offsetX, e.offsetY)) buddy.menu()
 })
 document.getElementById('gear').addEventListener('click', e => {
   e.stopPropagation()
