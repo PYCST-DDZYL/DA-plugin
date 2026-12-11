@@ -137,6 +137,29 @@ test('/da, /Da and /dA call DA up like /DA, without reaching the model', async (
   expect(reached).toBe(3)
 })
 
+test('DA already running from this copy: /DA hands it a call file, no second process', async ($, on) => {
+  const m = machine(on, { platform: 'windows', installed: true })
+  const alive = () => [...m.files.keys()].find(k => /[\\/]app[\\/]\.da-alive$/.test(k))
+  // not running yet: start it the usual way
+  await $.command.run({ command: 'DA' })
+  expect(m.runs.filter(r => r.argv[0] === 'wscript.exe').length).toBe(1)
+  // running (a fresh beat beside the app): a call file, nothing started
+  // (paths reach the fs as Windows writes them)
+  const app = String(m.runs[0].argv[2]).replace(/[\\/]launch\.vbs$/, '').replace(/\//g, '\\')
+  m.files.set(`${app}\\.da-alive`, `${8e15} 999\n`) // (a beat newer than any clock)
+  expect(alive()).toBeTruthy()
+  await $.command.run({ command: 'DA' })
+  expect(m.runs.filter(r => r.argv[0] === 'wscript.exe').length).toBe(1)
+  const calls = [...m.files.keys()].filter(k => /[\\/]app[\\/]\.da-call-/.test(k))
+  expect(calls.length).toBe(1)
+  expect(m.files.get(calls[0])).toContain('--claude-pid=4242')
+  expect(m.files.get(calls[0])).toContain('--summon')
+  // a stale beat (DA gone without cleaning up): start it again
+  m.files.set(`${app}\\.da-alive`, `1000 999\n`)
+  await $.command.run({ command: 'DA' })
+  expect(m.runs.filter(r => r.argv[0] === 'wscript.exe').length).toBe(2)
+})
+
 test('waiting on the person knocks: one file per Claude Code, gone once the session moves on', async ($, on) => {
   const m = machine(on, { platform: 'windows', installed: true })
   on('session.state', (_: any, e: any) => ({ status: e.status }))

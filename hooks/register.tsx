@@ -75,6 +75,15 @@ async function launch($: EngineInterface, summon = false): Promise<string | unde
   // started from another copy (Codex's) looks there too
   pid.push(`--ask-dir=${app}`)
   if (summon) pid.push('--summon')
+  // DA already running from this copy (it beats every 2 s): hand it the
+  // arguments in a file it picks up within 0.15 s, instead of starting a
+  // second process that only passes them on.
+  const beat = Number((await $.fs.read(`${app}/.da-alive`).catch(() => '')).split(' ')[0]) || 0
+  const now = await $.clock.now().catch(() => Date.now())
+  if (now - beat < 5000) {
+    const call = `${app}/.da-call-${now}-${Math.random().toString(36).slice(2, 8)}`
+    if (await $.fs.write(call, pid.join('\n') + '\n').then(() => true, () => false)) return undefined
+  }
   if (o !== 'windows') {
     const r = await $.process.run(['/bin/sh', '-c', 'nohup "$0" "$@" >/dev/null 2>&1 &', electronPath(app, o), app, ...pid], { cwd: app, timeoutMs: 15000 })
     return r.exitCode === 0 ? undefined : `DA 没能启动（退出码 ${r.exitCode}）：${(r.stderr || '').slice(0, 300)}`

@@ -558,10 +558,17 @@ app.whenReady().then(() => {
   activity.setOwner(ownerKey)
   applyMode()
   timers.push(setInterval(updateVisibility, 1000), setInterval(checkPids, PID_CHECK_MS), setInterval(checkAsk, 300))
+  if (!snapshotMode) {
+    beat()
+    timers.push(setInterval(beat, BEAT_MS), setInterval(checkCalls, 150))
+  }
   // A screen plugged in or out, or its resolution / scaling changed.
   for (const ev of ['display-added', 'display-removed', 'display-metrics-changed']) screen.on(ev, () => setTimeout(fitToScreen, 300))
   app.on('before-quit', () => {
     quitting = true
+    try {
+      fs.unlinkSync(ALIVE)
+    } catch {}
     // gone: the $DA skill must not take an earlier call's note for "DA is here"
     for (const f of summonedNotes()) {
       try {
@@ -658,11 +665,46 @@ app.on('window-all-closed', () => app.quit())
 app.on('second-instance', (_e, argv, _cwd, data) => {
   if (quitting) return // already leaving (handing over, or the last session ended)
   if (data && newer(data.version, app.getVersion()) && handOver(data)) return
+  called(argv)
+})
+function called(argv) {
   addPids(argv)
   summonedAt = Date.now()
   bringToCursorScreen()
   updateVisibility()
-})
+}
+
+// The quick way in: a Claude Code session of this same copy sees DA alive
+// (.da-alive, beside this file, fresh) and leaves its launch arguments in a
+// .da-call-* file instead of starting a second process (~0.8 s on Windows).
+const BEAT_MS = 2000
+const ALIVE = path.join(__dirname, '.da-alive')
+function beat() {
+  try {
+    fs.writeFileSync(ALIVE, `${Date.now()} ${process.pid}\n`)
+  } catch {}
+}
+function checkCalls() {
+  if (quitting) return
+  let names = []
+  try {
+    names = fs.readdirSync(__dirname).filter(f => f.startsWith('.da-call-'))
+  } catch {
+    return
+  }
+  for (const f of names) {
+    const p = path.join(__dirname, f)
+    let text = ''
+    try {
+      text = fs.readFileSync(p, 'utf8')
+      fs.unlinkSync(p)
+    } catch {
+      continue
+    }
+    const argv = text.split(/\r?\n/).filter(Boolean)
+    if (argv.length) called(argv)
+  }
+}
 
 function newer(a, b) {
   const x = String(a || '').split('.').map(Number)
