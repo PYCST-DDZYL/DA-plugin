@@ -528,6 +528,11 @@ app.whenReady().then(() => {
   activity.start()
   for (const d of claudeDirs) activity.addRoot(path.join(d, 'projects'))
   for (const d of codexDirs) activity.addRoot(path.join(d, 'sessions'))
+  // Codex on this computer: read its chats too, whoever opened DA, so $DA or
+  // /DA there brings it up at once and its Allow prompts knock. (Not added to
+  // codexDirs: a buddy Claude Code opened still leaves with Claude Code.)
+  const codexHome = process.env.CODEX_HOME || path.join(os.homedir(), '.codex')
+  if (!snapshotMode && !codexDirs.has(codexHome) && fs.existsSync(path.join(codexHome, 'sessions'))) activity.addRoot(path.join(codexHome, 'sessions'))
   activity.setOwner(ownerKey)
   applyMode()
   timers.push(setInterval(updateVisibility, 1000), setInterval(checkPids, PID_CHECK_MS), setInterval(checkAsk, 300))
