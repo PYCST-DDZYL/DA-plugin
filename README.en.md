@@ -36,7 +36,7 @@ Send this to Codex:
 
 ```
 Install this Codex plugin for me: https://github.com/PYCST-DDZYL/DA-plugin
-Run in order:
+Run in order (if the sandbox blocks one, ask to run it outside the sandbox):
 codex plugin marketplace add PYCST-DDZYL/DA-plugin
 codex plugin add da-plugin@da-plugin
 Then run the plugin's codex/start.ps1 (macOS / Linux: codex/start.sh) once, outside

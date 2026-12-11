@@ -36,7 +36,7 @@ claude plugin install da-plugin@da-plugin
 
 ```
 帮我安装这个 Codex 插件：https://github.com/PYCST-DDZYL/DA-plugin
-依次运行：
+依次运行（被沙盒拦住就申请在沙盒外运行）：
 codex plugin marketplace add PYCST-DDZYL/DA-plugin
 codex plugin add da-plugin@da-plugin
 最后在沙盒外运行一次插件里的 codex/start.ps1（macOS / Linux 是 codex/start.sh），
