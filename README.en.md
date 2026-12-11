@@ -16,7 +16,7 @@
 - When the AI waits for you to allow something, DA knocks on the screen; wait longer and it bounces, longer still and it falls asleep
 - When idle it now and then looks around, winks, hums a tune, blows bubble gum or dozes off
 - Click it and it reacts
-- With several conversations open, it follows the one it was called up from; type `/DA` in another to switch
+- With several conversations open, it follows the one it was called up from; type `/DA` (`$DA` in Codex) in another to switch
 
 ## Install (Claude Code)
 
@@ -41,10 +41,10 @@ codex plugin marketplace add PYCST-DDZYL/DA-plugin
 codex plugin add da-plugin@da-plugin
 ```
 
-Then type `/hooks` in Codex and trust the DA plugin entries (Codex asks you to approve a plugin's hooks first), and start a new conversation.
+Then trust DA's hooks (Codex asks you to approve a plugin's hooks first): in the Codex app, open DA plugin under Plugins and click "Trust all" in its Hooks section; in the Codex CLI, type `/hooks` and trust the DA plugin entries. Then start a new conversation. If DA does not show up, type `$DA` in Codex (Codex calls plugin skills with `$`, not `/`).
 
 ## How to use
 
-Move: drag · Size: scroll wheel · Settings: right-click · Not showing: type `/DA`
+Move: drag · Size: scroll wheel · Settings: right-click · Not showing: type `/DA` (`$DA` in Codex)
 
 Uninstall: `claude plugin uninstall da-plugin@da-plugin` in Claude Code, `codex plugin remove da-plugin@da-plugin` in Codex

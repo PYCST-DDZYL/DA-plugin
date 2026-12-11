@@ -16,7 +16,7 @@
 - AI 等你点允许时，它敲屏幕；等久了原地弹跳，再久就睡着
 - 闲着时偶尔东张西望、眨眼、哼小曲、吹泡泡糖、打个盹
 - 点它一下，它会有反应
-- 同时开着几个对话时，它只跟着叫它出来的那个；在别的对话里输入 `/DA` 就换过去
+- 同时开着几个对话时，它只跟着叫它出来的那个；在别的对话里输入 `/DA`（Codex 里是 `$DA`）就换过去
 
 ## 安装（Claude Code）
 
@@ -41,10 +41,10 @@ codex plugin marketplace add PYCST-DDZYL/DA-plugin
 codex plugin add da-plugin@da-plugin
 ```
 
-装完在 Codex 里输入 `/hooks`，把 DA plugin 的几项都设为信任（Codex 要求插件的 hooks 先经你同意），然后开一个新对话。
+装完要信任 DA 的 hooks（Codex 要求插件的 hooks 先经你同意）：桌面版在「插件」里打开 DA plugin，在 Hooks 一栏点「全部信任」；命令行版输入 `/hooks` 把 DA plugin 的几项都设为信任。然后开一个新对话。DA 没出来时在 Codex 里输入 `$DA`（Codex 的插件技能用 `$` 叫，不是 `/`）。
 
 ## 怎么用
 
-拖动：按住拖 · 大小：滚轮 · 设置：右键 · 没出来：输入 `/DA`
+拖动：按住拖 · 大小：滚轮 · 设置：右键 · 没出来：输入 `/DA`（Codex 里是 `$DA`）
 
 卸载：Claude Code 运行 `claude plugin uninstall da-plugin@da-plugin`，Codex 运行 `codex plugin remove da-plugin@da-plugin`

@@ -16,7 +16,7 @@
 - Cuando la IA espera a que permitas algo, DA golpea la pantalla; si tardas, rebota, y si tardas más, se duerme
 - Cuando está libre, de vez en cuando mira a los lados, guiña un ojo, tararea, hace globos de chicle o se echa una siesta
 - Haz clic en él y reacciona
-- Con varias conversaciones abiertas, sigue a aquella desde la que lo llamaste; escribe `/DA` en otra para cambiar
+- Con varias conversaciones abiertas, sigue a aquella desde la que lo llamaste; escribe `/DA` (`$DA` en Codex) en otra para cambiar
 
 ## Instalación (Claude Code)
 
@@ -41,10 +41,10 @@ codex plugin marketplace add PYCST-DDZYL/DA-plugin
 codex plugin add da-plugin@da-plugin
 ```
 
-Después escribe `/hooks` en Codex y marca como confiables las entradas de DA plugin (Codex pide tu aprobación para los hooks de un plugin) y abre una conversación nueva.
+Después marca como confiables los hooks de DA (Codex pide tu aprobación para los hooks de un plugin): en la app de Codex, abre DA plugin en Plugins y pulsa «Trust all» en su sección Hooks; en la CLI de Codex, escribe `/hooks` y marca las entradas de DA plugin. Luego abre una conversación nueva. Si DA no aparece, escribe `$DA` en Codex (Codex llama a las skills de un plugin con `$`, no con `/`).
 
 ## Cómo se usa
 
-Mover: arrastrar · Tamaño: rueda del ratón · Ajustes: clic derecho · No aparece: escribe `/DA`
+Mover: arrastrar · Tamaño: rueda del ratón · Ajustes: clic derecho · No aparece: escribe `/DA` (`$DA` en Codex)
 
 Desinstalar: `claude plugin uninstall da-plugin@da-plugin` en Claude Code, `codex plugin remove da-plugin@da-plugin` en Codex
