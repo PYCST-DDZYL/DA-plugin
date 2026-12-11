@@ -236,6 +236,30 @@ function lerp(a, b, k) {
     }
     if (y0 >= 0 && y0 < y1) crown = y0 / baseH
   }
+  // Where the gear goes, read once from the rest pose (so it never follows the
+  // sway): just right of the head, the rightmost point of the top quarter.
+  let gearRest = null
+  {
+    const im = model.internalModel
+    const top = crown * baseH, end = top + (feet - crown) * baseH * 0.25
+    let x1 = -Infinity
+    for (let i = 0; i < im.getDrawableIDs().length; i++) {
+      const v = im.getDrawableVertices(i)
+      for (let j = 0; j < v.length; j += 2) {
+        const p = im.localTransform.apply(new PIXI.Point(v[j], v[j + 1]))
+        if (p.y >= top && p.y <= end) x1 = Math.max(x1, p.x)
+      }
+    }
+    if (x1 > 0) gearRest = { x: x1 / baseW, y: (top + (end - top) * 0.35) / baseH }
+  }
+  // The gear's spot in the window, for the figure at rest at this size.
+  gearSpot = () => {
+    if (!gearRest) return null
+    const s = fitS
+    const x0 = (window.innerWidth - baseW * s) / 2
+    const y0 = ground() - baseH * feet * s
+    return { x: x0 + gearRest.x * baseW * s, y: y0 + gearRest.y * baseH * s }
+  }
   // Scaled by k about the feet (the knock leans in this way), kx/ky more each
   // way (the bounce's squash, flat on the ground) and lifted by up px. The
   // feet stay where they rest whatever the size.
@@ -835,8 +859,6 @@ function onModel(x, y) {
 }
 function setOver(on) {
   if (on === over) return
-  // Place the gear by the head as it is drawn now: it may have been hidden
-  // (nothing drawn) when it was last placed, and the figure sways.
   if (on) placeGear()
   over = on
   document.body.classList.toggle('over', on)
@@ -882,32 +904,16 @@ setInterval(() => {
   if (over && !dragging && lastX >= 0) track(lastX, lastY, gear.matches(':hover') ? gear : null)
 }, 300)
 
-// The gear sits by the head, on its right: the rightmost drawn pixel in the
-// top quarter of the figure.
+// The gear sits by the head, on its right, at one fixed spot (gearSpot: read
+// from the rest pose, scaled with the window), so it doesn't follow the sway.
+let gearSpot = () => null
 function placeGear() {
   if (!modelReady) return
-  const gl = app.renderer.gl
-  const r = app.renderer.resolution
-  const W = gl.drawingBufferWidth
-  const H = gl.drawingBufferHeight
-  const buf = new Uint8Array(W * H * 4)
-  gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, buf)
-  let top = -1
-  let bottom = -1
-  for (let row = H - 1; row >= 0 && top < 0; row--) for (let x = 0; x < W; x += 2) if (buf[(row * W + x) * 4 + 3] > 40) { top = H - 1 - row; break }
-  for (let row = 0; row < H && bottom < 0; row++) for (let x = 0; x < W; x += 2) if (buf[(row * W + x) * 4 + 3] > 40) { bottom = H - 1 - row; break }
-  if (top < 0) return
-  const headEnd = top + (bottom - top) * 0.25
-  let right = 0
-  for (let y = top; y <= headEnd; y += 2) {
-    const row = H - 1 - y
-    for (let x = W - 1; x > right; x--) if (buf[(row * W + x) * 4 + 3] > 40) { right = x; break }
-  }
+  const g = gearSpot()
+  if (!g) return
   const size = 26
-  const gx = Math.min(window.innerWidth - size - 2, right / r + 2)
-  const gy = Math.max(2, top / r + (headEnd - top) / r * 0.35)
-  gear.style.left = `${Math.round(gx)}px`
-  gear.style.top = `${Math.round(gy)}px`
+  gear.style.left = `${Math.round(Math.max(2, Math.min(window.innerWidth - size - 2, g.x + 2)))}px`
+  gear.style.top = `${Math.round(Math.max(2, g.y))}px`
   gear.style.right = 'auto'
 }
 
