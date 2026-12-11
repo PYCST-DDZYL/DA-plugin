@@ -80,7 +80,7 @@ function codexText(o) {
 // Appends to a file another program keeps open raise no change event on
 // Windows (the Codex app keeps its rollout open), so recent rollouts are also
 // checked for growth this often.
-const POLL_MS = 1000
+const POLL_MS = 300
 const POLL_DAYS = 3
 // The person calling DA in a Codex chat: $DA, the app's [$da-plugin:DA](...)
 // link, or /DA at the start (the same test as codex/hook.ps1).
