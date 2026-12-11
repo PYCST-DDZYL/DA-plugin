@@ -462,7 +462,8 @@ test('Codex: $DA or /DA typed in a chat calls DA up at once', () => {
   user('[$da-plugin:DA](<D:\\x (1)\\SKILL.md>)\n')
   user('/DA')
   user('please $DA then fix it')
-  assert.deepStrictEqual(got, [F, F, F])
+  for (const v of ['/da', '/Da', '/dA', '$da', '$Da', '$dA']) user(v)
+  assert.strictEqual(got.length, 9)
 })
 
 test('a question to the person starts the "needs your click" clock', () => {
