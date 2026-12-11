@@ -466,6 +466,26 @@ test('Codex: $DA or /DA typed in a chat calls DA up at once', () => {
   assert.strictEqual(got.length, 9)
 })
 
+test('Codex: an imported old conversation mentioning $DA does not call DA', () => {
+  const fs = require('fs')
+  const os = require('os')
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'da-imp-'))
+  const F = path.join(dir, 'rollout-2026-01-01T00-00-00-imp.jsonl')
+  const user = t => JSON.stringify({ type: 'response_item', payload: { type: 'message', role: 'user', content: [{ type: 'input_text', text: t }] } }) + '\n'
+  fs.writeFileSync(F, '')
+  const a = new Activity({ root: dir, now: () => Date.now() })
+  a.primeOffsets(dir)
+  const got = []
+  a.on('summon', f => got.push(f))
+  fs.appendFileSync(F, user('hello') + user('then type $DA in Codex') + user('ok'))
+  a.readNew(F)
+  assert.deepStrictEqual(got, [])
+  fs.appendFileSync(F, user('<environment_context>x</environment_context>') + user('$DA'))
+  a.readNew(F)
+  assert.deepStrictEqual(got, [F])
+  fs.rmSync(dir, { recursive: true, force: true })
+})
+
 test('a question to the person starts the "needs your click" clock', () => {
   const h = harness()
   h.prompt()

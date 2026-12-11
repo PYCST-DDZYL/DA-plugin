@@ -85,6 +85,12 @@ const POLL_DAYS = 3
 // The person calling DA in a Codex chat: $DA, the app's [$da-plugin:DA](...)
 // link, or /DA at the start (the same test as codex/hook.ps1).
 const DA_CALL = /(^|[\s[(])\$(da-plugin:)?da(\]|\s|$)|^\s*\/da(\s|$)/i
+// Instructions and context Codex adds as a "user" message (AGENTS.md, the
+// environment), not something the person typed.
+function isCodexContext(p) {
+  const parts = Array.isArray(p.content) ? p.content : []
+  return parts.length > 0 && parts.every(c => /^\s*(<|# AGENTS\.md)/.test((c && c.text) || ''))
+}
 function codexCallsDa(p) {
   if (p.role !== 'user' || !Array.isArray(p.content)) return false
   return p.content.some(c => {
@@ -262,7 +268,13 @@ class Activity extends EventEmitter {
     }
     const lines = ((this.partial.get(file) ?? '') + text).split('\n')
     this.partial.set(file, lines.pop() ?? '')
+    // A $DA call counts only when it came alone: Codex importing a whole old
+    // conversation (it imports Claude Code's) writes many messages at once.
+    this.batch = { users: 0, calls: 0 }
     for (const line of lines) this.onLine(file, line)
+    const b = this.batch
+    this.batch = null
+    if (b.calls && b.users === 1) this.emit('summon', file)
   }
 
   // Recent Codex rollouts that grew since last read (see POLL_MS).
@@ -386,7 +398,13 @@ class Activity extends EventEmitter {
     }
     // $DA or /DA typed in a Codex chat: show up now, without waiting for the
     // model to run the start script (it is written as the turn starts).
-    if (type === 'message' && codexCallsDa(p)) this.emit('summon', file)
+    if (type === 'message' && p.role === 'user' && !isCodexContext(p)) {
+      const call = codexCallsDa(p)
+      if (this.batch) {
+        this.batch.users += 1
+        if (call) this.batch.calls += 1
+      } else if (call) this.emit('summon', file)
+    }
     // A tool call means a turn is running, even if its task_started went by
     // before this buddy was watching (called up with /DA mid-turn). Other
     // lines outside a turn are left alone.
