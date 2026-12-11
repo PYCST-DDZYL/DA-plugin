@@ -352,3 +352,34 @@ test('codex: a message outside a turn changes nothing', () => {
   console.error(e)
   process.exit(1)
 })
+
+test('a question to the person starts the "needs your click" clock', () => {
+  const h = harness()
+  h.prompt()
+  h.run(1000)
+  assert.strictEqual(h.a.waitingSince, 0)
+  const q = h.tool('AskUserQuestion')
+  const asked = h.now()
+  h.run(5000)
+  assert.strictEqual(h.a.waitingSince, asked)
+  h.result(q)
+  h.run(400)
+  assert.strictEqual(h.a.waitingSince, 0)
+})
+
+test('Codex: a command asking to leave the sandbox waits for Allow, unless auto review answers', () => {
+  for (const reviewer of ['user', 'auto_review']) {
+    const h = harness()
+    const F = 'C:/x/sessions/rollout-1.jsonl'
+    const L = o => h.a.onLine(F, JSON.stringify(o))
+    L({ type: 'turn_context', payload: { approval_policy: 'on-request', approvals_reviewer: reviewer } })
+    L({ type: 'event_msg', payload: { type: 'task_started' } })
+    L({ type: 'response_item', payload: { type: 'custom_tool_call', name: 'exec', call_id: 'c1', input: 'tools.exec_command({cmd:"x", sandbox_permissions:"require_escalated"})' } })
+    const at = h.now()
+    h.run(3000)
+    assert.strictEqual(h.a.waitingSince, reviewer === 'user' ? at : 0, reviewer)
+    L({ type: 'response_item', payload: { type: 'custom_tool_call_output', call_id: 'c1', output: 'ok' } })
+    h.run(400)
+    assert.strictEqual(h.a.waitingSince, 0)
+  }
+})

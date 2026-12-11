@@ -227,6 +227,13 @@ class Activity extends EventEmitter {
     } catch {
       return
     }
+    if (d && d.type === 'turn_context' && d.payload) {
+      // Who answers Codex's approval asks this turn: the person, or (auto
+      // review, or never asking) nobody to click for.
+      const c = d.payload
+      this.session(file).autoOk = c.approvals_reviewer === 'auto_review' || c.approval_policy === 'never'
+      return
+    }
     if (d && (d.type === 'event_msg' || d.type === 'response_item') && d.payload) return this.onCodexLine(file, d.payload, d.type)
     const m = d && d.message
     if (!m || (d.type !== 'user' && d.type !== 'assistant')) return
@@ -310,7 +317,9 @@ class Activity extends EventEmitter {
     if (mine) this.emit('activity')
     if (CODEX_CALL.test(type)) {
       const name = p.name || (type === 'local_shell_call' ? 'local_shell' : '')
-      s.pending.set(p.call_id || p.id || String(t), { name, at: t, codex: true })
+      // a command that asks to run outside the sandbox waits for the person's Allow
+      const escalate = !s.autoOk && /require_escalated|with_escalated_permissions/.test(String(p.input || '') + String(p.arguments || ''))
+      s.pending.set(p.call_id || p.id || String(t), { name, at: t, codex: true, escalate })
       s.tools += 1
       if (!isCodexQuestion(name) && mine) this.energy = Math.min(10, this.energy + codexWeight(name))
     } else if (CODEX_OUTPUT.test(type)) {
@@ -327,6 +336,7 @@ class Activity extends EventEmitter {
 
     let busy = false
     let waiting = false
+    let waitFrom = 0 // when the oldest open "needs your click" began
     let longShell = false
     for (const [file, s] of this.sessions) {
       if (s.busy && t - s.last > STUCK_MS) {
@@ -343,8 +353,12 @@ class Activity extends EventEmitter {
       }
       if (!this.counts(file)) continue // another conversation: not the one followed
       const pend = [...s.pending.values()]
-      if (pend.some(p => (p.codex ? isCodexQuestion(p.name) : isQuestion(p.name)))) waiting = true
-      else busy = true
+      const asks = pend.filter(p => (p.codex ? isCodexQuestion(p.name) || p.escalate : isQuestion(p.name)))
+      if (asks.length) {
+        waiting = true
+        const from = Math.min(...asks.map(p => p.at))
+        waitFrom = waitFrom ? Math.min(waitFrom, from) : from
+      } else busy = true
       if (pend.some(p => (p.codex ? isCodexShell(p.name) : isShell(p.name)) && t - p.at > LONG_TOOL_MS)) longShell = true
     }
 
@@ -369,6 +383,9 @@ class Activity extends EventEmitter {
       this.shown = IDLE
       this.energy = Math.min(this.energy, 1)
     }
+
+    // main.js turns this into knock / bounce / sleep, like any other ask
+    this.waitingSince = waiting ? waitFrom : 0
 
     let mode
     if (busy) mode = this.shown

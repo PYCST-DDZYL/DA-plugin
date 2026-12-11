@@ -394,9 +394,10 @@ function createWindow() {
   })
 }
 
-// "It needs your click": a Claude Code session waiting for the person to allow
-// a tool leaves .da-ask-<id> here, next to this file (hooks/register.tsx),
-// until the call goes on. DA then waits and knocks on the screen (level 7);
+// "It needs your click": anything that waits for the person to press
+// something (allow a tool, a hook's confirmation, a question, a dialog). A
+// Claude Code session leaves .da-ask-<id> here, next to this file
+// (hooks/register.tsx), until it goes on. DA then waits and knocks on the screen (level 7);
 // still no click after half a minute, it bounces on the spot (level 8); after
 // 100 seconds it gives up and falls asleep (level 9).
 const ASK = 7
@@ -407,6 +408,7 @@ const ASK_SLEEP_MS = 100 * 1000
 const ASK_SHOW_MS = 1000 // calls allowed on their own pass within this: no knock
 const ASK_STALE_MS = 30 * 60 * 1000 // left by a session that is gone
 let asking = 0 // 0, or the level the oldest open ask has reached
+const askLevel = age => (age < ASK_SHOW_MS ? 0 : age >= ASK_SLEEP_MS ? ASK_SLEEP : age >= ASK_BOUNCE_MS ? ASK_BOUNCE : ASK)
 const ASK_SHARED = path.join(require('os').homedir(), '.da-plugin', 'ask')
 function checkAsk() {
   // Here, and beside here: after an update the sessions write into the new
@@ -435,10 +437,13 @@ function checkAsk() {
         const pidText = fs.readFileSync(p, 'utf8').split(' ')[1]
         const pid = Number(pidText) // the asking Claude Code
         if (age > ASK_STALE_MS || (pid > 0 && !alive(pid))) fs.unlinkSync(p)
-        else if (age >= ASK_SHOW_MS) on = Math.max(on, age >= ASK_SLEEP_MS ? ASK_SLEEP : age >= ASK_BOUNCE_MS ? ASK_BOUNCE : ASK)
+        else on = Math.max(on, askLevel(age))
       } catch {}
     }
   }
+  // A question to the person, or a Codex command waiting for Allow, seen in
+  // the followed conversation's transcript (needs no hook): the same steps.
+  if (activity && activity.waitingSince) on = Math.max(on, askLevel(now - activity.waitingSince))
   if (on !== asking) {
     asking = on
     sendLevel()
