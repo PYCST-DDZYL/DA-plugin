@@ -1,4 +1,4 @@
-<h1 align="center">DA plugin · 奥德 月工</h1>
+<h1 align="center">DA plugin · 奥德刚</h1>
 
 <p align="center">住在桌面上的小人「DA」，跟着 Claude Code 或 Codex 一起干活。</p>
 
