@@ -16,7 +16,7 @@
 - Cuando la IA espera a que permitas algo, DA golpea la pantalla; si tardas, rebota, y si tardas más, se duerme
 - Cuando está libre, de vez en cuando mira a los lados, guiña un ojo, tararea, hace globos de chicle o se echa una siesta
 - Haz clic en él y reacciona
-- Con varias conversaciones abiertas, sigue a aquella desde la que lo llamaste; escribe `/DA` en otra para cambiar
+- Con varias conversaciones abiertas, sigue a aquella desde la que lo llamaste; llámalo una vez en otra para cambiar (`/DA` en Claude Code, `$DA` en Codex)
 
 ## Instalación (Claude Code)
 
@@ -41,15 +41,17 @@ codex plugin marketplace add PYCST-DDZYL/DA-plugin
 codex plugin add da-plugin@da-plugin
 Después ejecuta una vez codex/start.ps1 del plugin (macOS / Linux: codex/start.sh), fuera
 del sandbox: descarga lo que DA necesita (unos 100 MB) y hace aparecer a DA
-Al terminar, dime que /DA o $DA lo llama
+Al terminar, dime que $DA lo llama
 ```
 
-Una vez instalado, escribe `/DA` o `$DA` y DA aparece un segundo después de enviarlo. Cuando Codex espera tu aprobación, llama al cristal. DA solo aparece en las páginas de Codex y se esconde al cambiar a Chat o Work de ChatGPT.
+Una vez instalado, escribe `$DA` y DA aparece un segundo después de enviarlo (el menú `/` de Codex solo admite sus propios comandos, así que aquí es `$DA`). Con DA en marcha, `$DA` en Chat o Work de ChatGPT también lo llama. Cuando Codex espera tu aprobación, llama al cristal.
 
 Para que DA aparezca con cada conversación nueva, confía también en sus hooks (opcional; funciona sin ello): en la app de Codex abre DA plugin en la página Plugins y pulsa «Trust all» en Hooks; en la CLI escribe `/hooks`.
 
 ## Cómo se usa
 
-Mover: arrastrar · Tamaño: rueda del ratón · Ajustes: clic derecho · No aparece: escribe `/DA`
+Mover: arrastrar · Tamaño: rueda del ratón · Ajustes: clic derecho · No aparece: `/DA` en Claude Code, `$DA` en Codex
+
+Por defecto DA aparece en todas las apps. Para que solo aparezca con Claude Code o Codex al frente, clic derecho → «显示方式» (Display) y desactiva «在所有软件里都显示» (mostrar en todas las apps).
 
 Desinstalar: `claude plugin uninstall da-plugin@da-plugin` en Claude Code, `codex plugin remove da-plugin@da-plugin` en Codex

@@ -30,7 +30,7 @@ const PAGES = {
             ? '关着：只在编程助手在最前面时出现，也就是 Claude Code（Claude 桌面版的 Code 页或终端）和 Codex（ChatGPT 应用的 Codex 页）。切到聊天、Cowork、Work 或别的软件，它就藏起来。'
             : '关着：Claude Code 和 Codex 都关掉后它就离开。（这个系统上没法判断哪个窗口在最前面，所以它们开着时 DA 会一直显示。）',
       ),
-      note('不管哪种，在 Claude Code 或 Codex 里输入 /DA，都能把它叫到鼠标所在的屏幕。'),
+      note('不管哪种，在 Claude Code 里输入 /DA、在 Codex 里输入 $DA，都能把它叫到鼠标所在的屏幕。'),
     ],
   },
   size: {

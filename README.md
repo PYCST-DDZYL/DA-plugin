@@ -16,7 +16,7 @@
 - AI 等你点允许时，它敲屏幕；等久了原地弹跳，再久就睡着
 - 闲着时偶尔东张西望、眨眼、哼小曲、吹泡泡糖、打个盹
 - 点它一下，它会有反应
-- 同时开着几个对话时，它只跟着叫它出来的那个；在别的对话里输入 `/DA` 就换过去
+- 同时开着几个对话时，它只跟着叫它出来的那个；在别的对话里叫它一次（Claude Code 输入 `/DA`，Codex 输入 `$DA`）就换过去
 
 ## 安装（Claude Code）
 
@@ -41,15 +41,17 @@ codex plugin marketplace add PYCST-DDZYL/DA-plugin
 codex plugin add da-plugin@da-plugin
 最后在沙盒外运行一次插件里的 codex/start.ps1（macOS / Linux 是 codex/start.sh），
 它会下载 DA 需要的东西（约 100 MB）并把 DA 叫出来
-全部做完后告诉我：以后输入 /DA 或 $DA 就能叫它
+全部做完后告诉我：以后输入 $DA 就能叫它
 ```
 
-装好后输入 `/DA` 或 `$DA` 就能叫它，发出去一秒左右它就出来。Codex 等你点允许时，它会敲玻璃。DA 只在 Codex 页面出现，切到 ChatGPT 聊天或 Work 时会自己藏起来。
+装好后输入 `$DA` 就能叫它，发出去一秒左右它就出来（Codex 的 `/` 只能放它自带的命令，所以这里用 `$DA`）。DA 开着时，在 ChatGPT 的聊天或 Work 里输入 `$DA` 也能叫它。Codex 等你点允许时，它会敲玻璃。
 
 想让每开一个新对话 DA 都自己出来，可以再信任一下它的 hooks（不信任也能正常用）：桌面版在插件页面打开 DA plugin，Hooks 一栏点「全部信任」；命令行版输入 `/hooks`。
 
 ## 怎么用
 
-拖动：按住拖 · 大小：滚轮 · 设置：右键 · 没出来：输入 `/DA`
+拖动：按住拖 · 大小：滚轮 · 设置：右键 · 没出来：Claude Code 输入 `/DA`，Codex 输入 `$DA`
+
+默认 DA 在所有软件里都显示。想让它只在 Claude Code 或 Codex 在最前面时出现，右键 →「显示方式」，关掉「在所有软件里都显示」。
 
 卸载：Claude Code 运行 `claude plugin uninstall da-plugin@da-plugin`，Codex 运行 `codex plugin remove da-plugin@da-plugin`
