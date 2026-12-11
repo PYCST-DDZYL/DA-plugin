@@ -275,9 +275,11 @@ function waitsForCodex() {
 }
 // Follow the Codex app again once it runs (its codex.exe app-server).
 let adopting = false
+let adoptedAt = 0
 function adoptCodex() {
-  if (adopting) return
+  if (adopting || Date.now() - adoptedAt < 15000) return
   adopting = true
+  adoptedAt = Date.now()
   execFile('tasklist', ['/FI', 'IMAGENAME eq codex.exe', '/FO', 'CSV', '/NH'], { windowsHide: true, timeout: 10000 }, (_err, out) => {
     adopting = false
     if (quitting || claudePids.size) return
@@ -288,8 +290,12 @@ function adoptCodex() {
 // $DA / /DA typed in a Codex chat (see waitsForCodex). The note tells the
 // skill, which reads it, that DA is already here: no start script to run.
 const SUMMONED = path.join(os.homedir(), '.da-plugin', 'summoned')
+let codexHome = '' // Codex's data folder on this computer (set at start)
 function summonFor(file) {
   if (quitting) return
+  // called from Codex: from now on wait for Codex like a buddy opened there
+  // (stays when Claude Code closes), see waitsForCodex
+  if (codexHome && !codexDirs.size) codexDirs.add(codexHome)
   let pid = -1
   for (const [p, c] of convs) if (c.key === file) pid = p
   setOwner(pid, file)
@@ -531,7 +537,7 @@ app.whenReady().then(() => {
   // Codex on this computer: read its chats too, whoever opened DA, so $DA or
   // /DA there brings it up at once and its Allow prompts knock. (Not added to
   // codexDirs: a buddy Claude Code opened still leaves with Claude Code.)
-  const codexHome = process.env.CODEX_HOME || path.join(os.homedir(), '.codex')
+  codexHome = process.env.CODEX_HOME || path.join(os.homedir(), '.codex')
   if (!snapshotMode && !codexDirs.has(codexHome) && fs.existsSync(path.join(codexHome, 'sessions'))) activity.addRoot(path.join(codexHome, 'sessions'))
   activity.setOwner(ownerKey)
   applyMode()
@@ -540,6 +546,10 @@ app.whenReady().then(() => {
   for (const ev of ['display-added', 'display-removed', 'display-metrics-changed']) screen.on(ev, () => setTimeout(fitToScreen, 300))
   app.on('before-quit', () => {
     quitting = true
+    // gone: the $DA skill must not take an earlier call's note for "DA is here"
+    try {
+      fs.unlinkSync(SUMMONED)
+    } catch {}
     flushConfig()
     for (const t of timers) clearInterval(t)
     activity.stop()
