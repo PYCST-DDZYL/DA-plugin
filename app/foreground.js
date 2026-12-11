@@ -24,7 +24,7 @@ $web = New-Object System.Windows.Automation.PropertyCondition($A::AutomationIdPr
 # anything" / "Ask ChatGPT", "Work with ChatGPT"). Mid-run it reads "Working..."
 # and names neither: the page last seen stands.
 $edit = New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::Edit)
-$gptTag = '?'
+$gptTag = '?'; $gptPid = ''; $gptN = 0
 $last = ''; $lastPid = -1; $name = ''; $tick = 0
 while ($true) {
   # Leave with the app that started us, even if it was killed (checked every ~5 s).
@@ -40,7 +40,9 @@ while ($true) {
       $d = $A::FromHandle($h).FindFirst([System.Windows.Automation.TreeScope]::Descendants, $web)
       if ($d) { $tag = if ($d.Current.Name -match '(^| - )Claude Code$') { 'code' } else { 'other' } }
     } catch {}
-  } elseif ($name -eq 'ChatGPT' -or $name -eq 'Codex') {
+  } elseif (($name -eq 'ChatGPT' -or $name -eq 'Codex') -and ($line0 = "$p") -and ($line0 -ne $gptPid -or ($gptN++ % 3) -eq 0)) {
+    # read when the app comes to the front, then every ~1.2 s (a read takes ~0.1 s)
+    $gptPid = $line0
     try {
       $d = $A::FromHandle($h).FindFirst([System.Windows.Automation.TreeScope]::Descendants, $web)
       if ($d) {
@@ -49,6 +51,10 @@ while ($true) {
       }
     } catch {}
     $tag = $gptTag
+  } elseif ($name -eq 'ChatGPT' -or $name -eq 'Codex') {
+    $tag = $gptTag
+  } else {
+    $gptPid = ''
   }
   $line = "$p $tag"
   if ($line -ne $last) { [Console]::Out.WriteLine($line); [Console]::Out.Flush(); $last = $line }
