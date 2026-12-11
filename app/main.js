@@ -137,7 +137,8 @@ process.on('uncaughtException', e => {
 const PID_CHECK_MS = 3000
 const timers = []
 let quitting = false
-function quit() {
+function quit(why = '') {
+  if (process.env.WOBBLE_DEBUG) fs.appendFileSync(process.env.WOBBLE_DEBUG, `${new Date().toISOString()} quit ${why}\n`)
   if (quitting) return
   quitting = true
   app.quit()
@@ -264,7 +265,7 @@ function checkPids() {
   for (const pid of convs.keys()) if (!claudePids.has(pid)) convs.delete(pid)
   pickOwner()
   if (!claudePids.size && waitsForCodex()) return adoptCodex()
-  if (hadSessions && !claudePids.size && !config.stay && !settingsWin) quit()
+  if (hadSessions && !claudePids.size && !config.stay && !settingsWin) quit('sessions ended')
 }
 // A buddy opened from Codex stays when the Codex app closes: hidden, reading
 // its chats, so the next $DA or /DA brings it up at once (activity 'summon')
@@ -677,7 +678,7 @@ app.whenReady().then(() => {
   }
 })
 
-app.on('window-all-closed', () => app.quit())
+app.on('window-all-closed', () => quit('window closed'))
 // Every new Claude Code session (or /DA, or the shortcut) launches us again.
 app.on('second-instance', (_e, argv, _cwd, data) => {
   if (quitting) return // already leaving (handing over, or the last session ended)
@@ -749,7 +750,7 @@ function handOver(data) {
     return false
   }
   flushConfig()
-  quit()
+  quit(`handover to ${data.version} ${data.app}`)
   return true
 }
 
@@ -953,5 +954,5 @@ ipcMain.on('settings:stay', (_, on) => {
   sendSettingsState()
 })
 ipcMain.on('settings:demo', runDemo)
-ipcMain.on('settings:quit', quit)
+ipcMain.on('settings:quit', () => quit('settings'))
 ipcMain.on('settings:close', () => settingsWin && settingsWin.close())
