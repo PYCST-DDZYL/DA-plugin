@@ -23,6 +23,7 @@ const ROOT = path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), 
 const TICK_MS = 200
 const HALF_LIFE_MS = 8000 // energy decay
 const STUCK_MS = 10 * 60 * 1000 // a turn with no writes this long is over
+const ASK_WAIT_MS = 30 * 60 * 1000 // ...unless it waits on the person: as long as main.js keeps a knock
 const UP_STEP_MS = 1800 // at most one level up per this long
 const DOWN_STEP_MS = 3000 // at most one level down per this long
 const FRENZY_HOLD_MS = 5000 // frenzy, once reached, stays at least this long
@@ -56,6 +57,22 @@ const isCodexShell = name => /^(exec|shell|local_shell|exec_command|unified_exec
 const CODEX_CALL = /^(function_call|custom_tool_call|local_shell_call)$/
 const isCodexQuestion = name => /^request_user_input/.test(name || '')
 const CODEX_OUTPUT = /^(function_call_output|custom_tool_call_output|local_shell_call_output)$/
+// A Codex call that asks to run outside the sandbox, by its own argument (JSON
+// for a function call, JavaScript for the exec orchestrator), not by any
+// mention of the word in a command.
+const CODEX_ESCALATE = /["']?sandbox_permissions["']?\s*:\s*["']require_escalated["']|["']?with_escalated_permissions["']?\s*:\s*true\b/
+// Nobody to click for in this Codex turn: its auto reviewer answers approval
+// asks, it never asks, or it runs with no sandbox (nothing to escalate from).
+function codexAutoOk(c) {
+  return (
+    c.approvals_reviewer === 'auto_review' ||
+    c.approval_policy === 'never' ||
+    (c.sandbox_policy && c.sandbox_policy.type === 'danger-full-access') ||
+    (c.permission_profile && c.permission_profile.type === 'disabled')
+  )
+}
+// A call that waits for the person: a question, or a Codex escalation.
+const isAsk = p => (p.codex ? isCodexQuestion(p.name) || p.escalate : isQuestion(p.name))
 
 // Energy thresholds for levels 2..4 (below the first is THINK).
 function levelForEnergy(e) {
@@ -72,6 +89,7 @@ class Activity extends EventEmitter {
     this.root = root
     this.now = now
     this.offsets = new Map()
+    this.primed = new Set() // files that were there when DA started, read from their end
     this.partial = new Map()
     this.sessions = new Map() // file -> session
     this.energy = 0
@@ -187,6 +205,7 @@ class Activity extends EventEmitter {
       else if (e.name.endsWith('.jsonl')) {
         try {
           this.offsets.set(p, fs.statSync(p).size)
+          this.primed.add(p)
         } catch {}
       }
     }
@@ -203,6 +222,7 @@ class Activity extends EventEmitter {
     if (size < from) this.offsets.set(file, 0) // truncated or replaced
     if (size <= (this.offsets.get(file) ?? 0)) return
     const start = this.offsets.get(file) ?? 0
+    if (this.primed.delete(file) && start > 0 && /^rollout-/.test(path.basename(file))) this.seedCodexContext(file, start)
     let text = ''
     try {
       const fd = fs.openSync(file, 'r')
@@ -219,6 +239,29 @@ class Activity extends EventEmitter {
     for (const line of lines) this.onLine(file, line)
   }
 
+  // A Codex conversation already going when DA started: the turn_context that
+  // set its approval mode lies before the part DA reads. Take the latest one.
+  seedCodexContext(file, upto) {
+    try {
+      const n = Math.min(upto, 2 * 1024 * 1024)
+      const buf = Buffer.alloc(n)
+      const fd = fs.openSync(file, 'r')
+      const got = fs.readSync(fd, buf, 0, n, upto - n)
+      fs.closeSync(fd)
+      const lines = buf.subarray(0, got).toString('utf8').split('\n')
+      for (let i = lines.length - 1; i >= 0; i--) {
+        if (!lines[i].includes('"turn_context"')) continue
+        try {
+          const d = JSON.parse(lines[i])
+          if (d && d.type === 'turn_context' && d.payload) {
+            this.session(file).autoOk = codexAutoOk(d.payload)
+            return
+          }
+        } catch {}
+      }
+    } catch {}
+  }
+
   onLine(file, line) {
     if (!line.trim()) return
     let d
@@ -228,10 +271,8 @@ class Activity extends EventEmitter {
       return
     }
     if (d && d.type === 'turn_context' && d.payload) {
-      // Who answers Codex's approval asks this turn: the person, or (auto
-      // review, or never asking) nobody to click for.
-      const c = d.payload
-      this.session(file).autoOk = c.approvals_reviewer === 'auto_review' || c.approval_policy === 'never'
+      // Who answers Codex's approval asks this turn: the person, or nobody.
+      this.session(file).autoOk = codexAutoOk(d.payload)
       return
     }
     if (d && (d.type === 'event_msg' || d.type === 'response_item') && d.payload) return this.onCodexLine(file, d.payload, d.type)
@@ -318,7 +359,7 @@ class Activity extends EventEmitter {
     if (CODEX_CALL.test(type)) {
       const name = p.name || (type === 'local_shell_call' ? 'local_shell' : '')
       // a command that asks to run outside the sandbox waits for the person's Allow
-      const escalate = !s.autoOk && /require_escalated|with_escalated_permissions/.test(String(p.input || '') + String(p.arguments || ''))
+      const escalate = !s.autoOk && CODEX_ESCALATE.test(String(p.input || '') + String(p.arguments || ''))
       s.pending.set(p.call_id || p.id || String(t), { name, at: t, codex: true, escalate })
       s.tools += 1
       if (!isCodexQuestion(name) && mine) this.energy = Math.min(10, this.energy + codexWeight(name))
@@ -339,7 +380,8 @@ class Activity extends EventEmitter {
     let waitFrom = 0 // when the oldest open "needs your click" began
     let longShell = false
     for (const [file, s] of this.sessions) {
-      if (s.busy && t - s.last > STUCK_MS) {
+      // (a question or an Allow writes nothing while it waits: not stuck)
+      if (s.busy && t - s.last > ([...s.pending.values()].some(isAsk) ? ASK_WAIT_MS : STUCK_MS)) {
         s.busy = false
         s.pending.clear()
       }
@@ -353,7 +395,7 @@ class Activity extends EventEmitter {
       }
       if (!this.counts(file)) continue // another conversation: not the one followed
       const pend = [...s.pending.values()]
-      const asks = pend.filter(p => (p.codex ? isCodexQuestion(p.name) || p.escalate : isQuestion(p.name)))
+      const asks = pend.filter(isAsk)
       if (asks.length) {
         waiting = true
         const from = Math.min(...asks.map(p => p.at))

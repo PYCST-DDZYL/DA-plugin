@@ -353,6 +353,60 @@ test('codex: a message outside a turn changes nothing', () => {
   process.exit(1)
 })
 
+test('Codex: no knock with no sandbox, or for a mere mention of the word in a command', () => {
+  const run = (ctx, input) => {
+    const h = harness()
+    const F = 'C:/x/sessions/rollout-2.jsonl'
+    const L = o => h.a.onLine(F, JSON.stringify(o))
+    L({ type: 'turn_context', payload: ctx })
+    L({ type: 'event_msg', payload: { type: 'task_started' } })
+    L({ type: 'response_item', payload: { type: 'custom_tool_call', name: 'exec', call_id: 'c1', input } })
+    h.run(3000)
+    return h.a.waitingSince
+  }
+  const esc = 'tools.exec_command({cmd:"npm i", sandbox_permissions:"require_escalated"})'
+  assert.strictEqual(run({ approval_policy: 'on-request', approvals_reviewer: 'user', sandbox_policy: { type: 'danger-full-access' } }, esc), 0)
+  assert.strictEqual(run({ approval_policy: 'on-request', approvals_reviewer: 'user', permission_profile: { type: 'disabled' } }, esc), 0)
+  assert.strictEqual(run({ approval_policy: 'never', approvals_reviewer: 'user' }, esc), 0)
+  assert.strictEqual(run({ approval_policy: 'on-request', approvals_reviewer: 'user' }, 'tools.exec_command({cmd:"grep require_escalated notes.txt"})'), 0)
+  assert.notStrictEqual(run({ approval_policy: 'on-request', approvals_reviewer: 'user' }, esc), 0)
+})
+
+test('Codex: a conversation already going when DA starts keeps its approval mode', () => {
+  const fs = require('fs')
+  const os = require('os')
+  for (const reviewer of ['auto_review', 'user']) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'da-act-'))
+    const F = path.join(dir, 'rollout-2026-01-01T00-00-00-abc.jsonl')
+    const w = o => fs.appendFileSync(F, JSON.stringify(o) + '\n')
+    w({ type: 'session_meta', payload: {} })
+    w({ type: 'turn_context', payload: { approval_policy: 'on-request', approvals_reviewer: reviewer } })
+    w({ type: 'event_msg', payload: { type: 'task_started' } })
+    let t = 5_000_000
+    const a = new Activity({ root: dir, now: () => t })
+    a.primeOffsets(dir) // DA starts: what is already written is skipped
+    w({ type: 'response_item', payload: { type: 'custom_tool_call', name: 'exec', call_id: 'c9', input: 'tools.exec_command({cmd:"x", sandbox_permissions:"require_escalated"})' } })
+    a.readNew(F)
+    for (let i = 0; i < 15; i++) {
+      t += 200
+      a.tick()
+    }
+    assert.strictEqual(a.waitingSince > 0, reviewer === 'user', reviewer)
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('a wait on the person is not dropped as a stuck turn after 10 minutes', () => {
+  const h = harness()
+  h.prompt()
+  h.tool('AskUserQuestion')
+  const asked = h.now()
+  h.run(15 * 60 * 1000)
+  assert.strictEqual(h.a.waitingSince, asked)
+  h.run(16 * 60 * 1000) // past half an hour: given up, as main.js gives up a knock
+  assert.strictEqual(h.a.waitingSince, 0)
+})
+
 test('a question to the person starts the "needs your click" clock', () => {
   const h = harness()
   h.prompt()
