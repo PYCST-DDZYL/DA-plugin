@@ -20,7 +20,7 @@
 
 ## 安装（Claude Code）
 
-把这段话发给 Claude Code，装完开一个新对话：
+把这段话发给 Claude Code。装完开一个新对话，DA 会自己出来（第一次要下载约 100 MB，等一两分钟）：
 
 ```
 帮我安装这个 Claude Code 插件：https://github.com/PYCST-DDZYL/DA-plugin
@@ -32,7 +32,7 @@ claude plugin install da-plugin@da-plugin
 
 ## 安装（Codex）
 
-把这段话发给 Codex：
+在 ChatGPT 应用里切到 **Codex**（不是聊天或 Work），把这段话发过去：
 
 ```
 帮我安装这个 Codex 插件：https://github.com/PYCST-DDZYL/DA-plugin
@@ -44,7 +44,7 @@ codex plugin add da-plugin@da-plugin
 全部做完后告诉我：以后输入 /DA 或 $DA 就能叫它
 ```
 
-装好后输入 `/DA` 或 `$DA` 就能叫它，发出去一秒左右它就出来。Codex 等你点允许时，它会敲玻璃。
+装好后输入 `/DA` 或 `$DA` 就能叫它，发出去一秒左右它就出来。Codex 等你点允许时，它会敲玻璃。DA 只在 Codex 页面出现，切到 ChatGPT 聊天或 Work 时会自己藏起来。
 
 想让每开一个新对话 DA 都自己出来，可以再信任一下它的 hooks（不信任也能正常用）：桌面版在插件页面打开 DA plugin，Hooks 一栏点「全部信任」；命令行版输入 `/hooks`。
 

@@ -20,7 +20,7 @@
 
 ## Instalación (Claude Code)
 
-Envía esto a Claude Code y luego abre una conversación nueva:
+Envía esto a Claude Code. Luego abre una conversación nueva y DA aparece solo (la primera vez descarga unos 100 MB: espera un minuto o dos):
 
 ```
 Instálame este plugin de Claude Code: https://github.com/PYCST-DDZYL/DA-plugin
@@ -32,7 +32,7 @@ claude plugin install da-plugin@da-plugin
 
 ## Instalación (Codex)
 
-Envía esto a Codex:
+En la app de ChatGPT cambia a **Codex** (no Chat ni Work) y envía esto:
 
 ```
 Instálame este plugin de Codex: https://github.com/PYCST-DDZYL/DA-plugin
@@ -44,7 +44,7 @@ del sandbox: descarga lo que DA necesita (unos 100 MB) y hace aparecer a DA
 Al terminar, dime que /DA o $DA lo llama
 ```
 
-Una vez instalado, escribe `/DA` o `$DA` y DA aparece un segundo después de enviarlo. Cuando Codex espera tu aprobación, llama al cristal.
+Una vez instalado, escribe `/DA` o `$DA` y DA aparece un segundo después de enviarlo. Cuando Codex espera tu aprobación, llama al cristal. DA solo aparece en las páginas de Codex y se esconde al cambiar a Chat o Work de ChatGPT.
 
 Para que DA aparezca con cada conversación nueva, confía también en sus hooks (opcional; funciona sin ello): en la app de Codex abre DA plugin en la página Plugins y pulsa «Trust all» en Hooks; en la CLI escribe `/hooks`.
 
