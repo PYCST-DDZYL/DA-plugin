@@ -16,7 +16,7 @@
 - Cuando la IA espera a que permitas algo, DA golpea la pantalla; si tardas, rebota, y si tardas más, se duerme
 - Cuando está libre, de vez en cuando mira a los lados, guiña un ojo, tararea, hace globos de chicle o se echa una siesta
 - Haz clic en él y reacciona
-- Con varias conversaciones abiertas, sigue a aquella desde la que lo llamaste; escribe `/DA` (`$DA` en Codex) en otra para cambiar
+- Con varias conversaciones abiertas, sigue a aquella desde la que lo llamaste; escribe `/DA` en otra para cambiar
 
 ## Instalación (Claude Code)
 
@@ -41,19 +41,15 @@ codex plugin marketplace add PYCST-DDZYL/DA-plugin
 codex plugin add da-plugin@da-plugin
 Después ejecuta una vez codex/start.ps1 del plugin (macOS / Linux: codex/start.sh), fuera
 del sandbox: descarga lo que DA necesita (unos 100 MB) y hace aparecer a DA
-Al terminar, dime que abra DA plugin en la página Plugins y confíe en sus Hooks, y que $DA lo llama
+Al terminar, dime que /DA o $DA lo llama
 ```
 
-Queda un paso, y es tuyo (Codex solo ejecuta los hooks de un plugin cuando los apruebas):
+Una vez instalado, escribe `/DA` o `$DA` y DA aparece un segundo después de enviarlo. Cuando Codex espera tu aprobación, llama al cristal.
 
-- App de Codex: la página Plugins → abre DA plugin → pulsa «Trust all» en su sección Hooks
-- CLI de Codex: escribe `/hooks` y marca como confiables las entradas de DA plugin
-
-Después DA aparece con cada conversación nueva, llama al cristal cuando Codex espera tu aprobación y aparece en un segundo cuando escribes `$DA`.
-Para llamarlo a mano, escribe `$DA` (Codex llama a las skills de un plugin con `$`, no con `/`).
+Para que DA aparezca con cada conversación nueva, confía también en sus hooks (opcional; funciona sin ello): en la app de Codex abre DA plugin en la página Plugins y pulsa «Trust all» en Hooks; en la CLI escribe `/hooks`.
 
 ## Cómo se usa
 
-Mover: arrastrar · Tamaño: rueda del ratón · Ajustes: clic derecho · No aparece: escribe `/DA` (`$DA` en Codex)
+Mover: arrastrar · Tamaño: rueda del ratón · Ajustes: clic derecho · No aparece: escribe `/DA`
 
 Desinstalar: `claude plugin uninstall da-plugin@da-plugin` en Claude Code, `codex plugin remove da-plugin@da-plugin` en Codex

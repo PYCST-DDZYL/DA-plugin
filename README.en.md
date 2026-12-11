@@ -16,7 +16,7 @@
 - When the AI waits for you to allow something, DA knocks on the screen; wait longer and it bounces, longer still and it falls asleep
 - When idle it now and then looks around, winks, hums a tune, blows bubble gum or dozes off
 - Click it and it reacts
-- With several conversations open, it follows the one it was called up from; type `/DA` (`$DA` in Codex) in another to switch
+- With several conversations open, it follows the one it was called up from; type `/DA` in another to switch
 
 ## Install (Claude Code)
 
@@ -41,19 +41,15 @@ codex plugin marketplace add PYCST-DDZYL/DA-plugin
 codex plugin add da-plugin@da-plugin
 Then run the plugin's codex/start.ps1 (macOS / Linux: codex/start.sh) once, outside
 the sandbox: it downloads what DA needs (about 100 MB) and brings DA up
-When done, tell me to open DA plugin on the Plugins page and trust its Hooks, and that $DA calls it
+When done, tell me that /DA or $DA calls it
 ```
 
-One step is left, and it's yours (Codex runs a plugin's hooks only once you approve them):
+Once installed, type `/DA` or `$DA` and DA shows up about a second after you send it. When Codex waits for your approval, it knocks.
 
-- Codex app: the Plugins page → open DA plugin → click "Trust all" in its Hooks section
-- Codex CLI: type `/hooks` and trust the DA plugin entries
-
-After that DA comes up with every new conversation, knocks when Codex waits for your approval, and shows up in about a second when you type `$DA`.
-To call it by hand, type `$DA` (Codex calls plugin skills with `$`, not `/`).
+To have DA come up with every new conversation, also trust its hooks (optional; it works without): in the Codex app open DA plugin on the Plugins page and click "Trust all" under Hooks; in the CLI type `/hooks`.
 
 ## How to use
 
-Move: drag · Size: scroll wheel · Settings: right-click · Not showing: type `/DA` (`$DA` in Codex)
+Move: drag · Size: scroll wheel · Settings: right-click · Not showing: type `/DA`
 
 Uninstall: `claude plugin uninstall da-plugin@da-plugin` in Claude Code, `codex plugin remove da-plugin@da-plugin` in Codex
