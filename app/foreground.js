@@ -19,6 +19,12 @@ public static class Fg {
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 $A = [System.Windows.Automation.AutomationElement]
 $web = New-Object System.Windows.Automation.PropertyCondition($A::AutomationIdProperty, 'RootWebArea')
+# The ChatGPT app holds Codex, ChatGPT Chat and ChatGPT Work in one window: the
+# message box's label names the page ("Work with Codex", "Ask Codex to do
+# anything" / "Ask ChatGPT", "Work with ChatGPT"). Mid-run it reads "Working..."
+# and names neither: the page last seen stands.
+$edit = New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::Edit)
+$gptTag = '?'
 $last = ''; $lastPid = -1; $name = ''; $tick = 0
 while ($true) {
   # Leave with the app that started us, even if it was killed (checked every ~5 s).
@@ -34,6 +40,15 @@ while ($true) {
       $d = $A::FromHandle($h).FindFirst([System.Windows.Automation.TreeScope]::Descendants, $web)
       if ($d) { $tag = if ($d.Current.Name -match '(^| - )Claude Code$') { 'code' } else { 'other' } }
     } catch {}
+  } elseif ($name -eq 'ChatGPT' -or $name -eq 'Codex') {
+    try {
+      $d = $A::FromHandle($h).FindFirst([System.Windows.Automation.TreeScope]::Descendants, $web)
+      if ($d) {
+        $labels = ($d.FindAll([System.Windows.Automation.TreeScope]::Descendants, $edit) | ForEach-Object { $_.Current.Name }) -join ' '
+        if ($labels -match 'Codex') { $gptTag = 'code' } elseif ($labels -match 'ChatGPT') { $gptTag = 'other' }
+      }
+    } catch {}
+    $tag = $gptTag
   }
   $line = "$p $tag"
   if ($line -ne $last) { [Console]::Out.WriteLine($line); [Console]::Out.Flush(); $last = $line }
@@ -46,7 +61,8 @@ const PS = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Enc
 
 // Emits 'change' with the foreground window's process id and a tag: 'code' or
 // 'other' when it is the Claude desktop app on its Code page or on another page
-// (Chat, Cowork), '?' when that app's page can't be read yet, '-' for any other app.
+// (Chat, Cowork), or the ChatGPT app on Codex or on ChatGPT Chat / Work; '?'
+// when that app's page can't be read yet, '-' for any other app.
 class Foreground extends EventEmitter {
   start() {
     if (process.platform !== 'win32' || this.proc) return
