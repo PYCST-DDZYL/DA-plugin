@@ -41,6 +41,7 @@ codex plugin marketplace add PYCST-DDZYL/DA-plugin
 codex plugin add da-plugin@da-plugin
 最后在沙盒外运行一次插件里的 codex/start.ps1（macOS / Linux 是 codex/start.sh），
 它会下载 DA 需要的东西（约 100 MB）并把 DA 叫出来
+全部做完后告诉我：去插件页面打开 DA plugin，在 Hooks 一栏点信任；以后输入 $DA 就能叫它
 ```
 
 装完还差一步，要你自己点（Codex 规定插件的 hooks 要你同意才能运行）：

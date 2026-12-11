@@ -41,6 +41,7 @@ codex plugin marketplace add PYCST-DDZYL/DA-plugin
 codex plugin add da-plugin@da-plugin
 Then run the plugin's codex/start.ps1 (macOS / Linux: codex/start.sh) once, outside
 the sandbox: it downloads what DA needs (about 100 MB) and brings DA up
+When done, tell me to open DA plugin on the Plugins page and trust its Hooks, and that $DA calls it
 ```
 
 One step is left, and it's yours (Codex runs a plugin's hooks only once you approve them):
