@@ -1,6 +1,6 @@
 # DA plugin, Codex (Windows): open the buddy; set it up first if needed.
 # Run by hook.ps1 at session start (-Auto: just tells DA this conversation is
-# there), and by the /DA skill (no -Auto: DA follows this conversation from now
+# there), and by the $DA skill (no -Auto: DA follows this conversation from now
 # on; the skill can't name it, so DA takes the one that just wrote). Prints one line.
 param([int]$CodexPid = 0, [string]$Session = '', [switch]$Auto)
 $ErrorActionPreference = 'Stop'
@@ -30,7 +30,7 @@ if (-not ((Test-Path $Exe) -and (Test-Path $Core))) {
   [IO.File]::WriteAllText($lock, "$now")
   try {
     & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $App 'scripts\setup.ps1') | Out-Null
-    if ($LASTEXITCODE -ne 0) { Write-Output 'DA setup failed (network?). Type /DA to try again.'; exit 1 }
+    if ($LASTEXITCODE -ne 0) { Write-Output 'DA setup failed (network?). Type $DA to try again.'; exit 1 }
   } finally { [IO.File]::WriteAllText($lock, '0') }
 }
 
