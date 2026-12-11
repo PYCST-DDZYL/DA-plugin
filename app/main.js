@@ -302,13 +302,16 @@ function summonFor(file) {
   summonedAt = Date.now()
   bringToCursorScreen()
   updateVisibility()
+  writeSummoned(file)
+  if (!claudePids.size) adoptCodex()
+}
+function writeSummoned(file) {
   for (const f of summonedNotes()) {
     try {
       fs.mkdirSync(path.dirname(f), { recursive: true })
       fs.writeFileSync(f, `${Date.now()} ${file}\n`)
     } catch {}
   }
-  if (!claudePids.size) adoptCodex()
 }
 // Where the note goes: ~/.da-plugin, and beside the check script in each copy
 // of the plugin Codex installed (codex/.summoned). Codex's sandbox reads the
@@ -363,10 +366,21 @@ function updateVisibility() {
 }
 
 function applyMode() {
-  if (config.stay || process.platform !== 'win32') foreground.stop()
+  // Windows: also watches for the $DA check script (foreground 'call'), so it
+  // runs in either mode; in "stay on the desktop" its page tags are just unused.
+  if (process.platform !== 'win32' || snapshotMode) foreground.stop()
   else foreground.start()
   updateVisibility()
 }
+// $DA's check script started (from Codex, ChatGPT Work or Chat): come up. A
+// Codex chat already summoned DA as the message arrived: then nothing to do.
+foreground.on('call', () => {
+  if (quitting || Date.now() - summonedAt < 5000) return
+  summonedAt = Date.now()
+  bringToCursorScreen()
+  updateVisibility()
+  writeSummoned('')
+})
 foreground.on('change', (pid, tag) => {
   fgPid = pid
   fgTag = tag

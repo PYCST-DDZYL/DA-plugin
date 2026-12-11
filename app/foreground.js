@@ -26,7 +26,24 @@ $web = New-Object System.Windows.Automation.PropertyCondition($A::AutomationIdPr
 $edit = New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::Edit)
 $gptTag = '?'; $gptPid = ''; $gptN = 0
 $last = ''; $lastPid = -1; $name = ''; $tick = 0
+# $DA from ChatGPT Work or Chat, or Codex: the DA skill runs codex/here.ps1 in
+# Codex's sandbox, which can neither open a window nor write where DA looks.
+# DA sees that PowerShell start instead (a new process, its command line read
+# once) and comes up: "call <pid>".
+$seen = @{}; $primed = $false
 while ($true) {
+  $ids = @(Get-Process -Name powershell, pwsh -ErrorAction SilentlyContinue | ForEach-Object { $_.Id })
+  foreach ($id in $ids) {
+    if ($seen.ContainsKey($id)) { continue }
+    $seen[$id] = 1
+    if (-not $primed) { continue }
+    try {
+      $c = (Get-CimInstance Win32_Process -Filter "ProcessId=$id" -ErrorAction Stop).CommandLine
+      if ($c -match 'da-plugin.*[\\\\/]codex[\\\\/]here[.]ps1') { [Console]::Out.WriteLine("call $id"); [Console]::Out.Flush() }
+    } catch {}
+  }
+  $primed = $true
+  if ($seen.Count -gt 400) { $keep = @{}; foreach ($id in $ids) { $keep[$id] = 1 }; $seen = $keep }
   # Leave with the app that started us, even if it was killed (checked every ~5 s).
   if (($tick++ % 12) -eq 0 -and -not (Get-Process -Id __PARENT__ -ErrorAction SilentlyContinue)) { exit }
   $h = [Fg]::GetForegroundWindow()
@@ -85,6 +102,11 @@ class Foreground extends EventEmitter {
       const lines = buf.split(/\r?\n/)
       buf = lines.pop()
       for (const l of lines) {
+        const c = /^call (\d+)$/.exec(l.trim())
+        if (c) {
+          this.emit('call', Number(c[1]))
+          continue
+        }
         const m = /^(\d+) (\S+)$/.exec(l.trim())
         if (m) this.emit('change', Number(m[1]), m[2])
       }
