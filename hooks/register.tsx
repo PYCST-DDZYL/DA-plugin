@@ -168,7 +168,10 @@ export const register: Register = on => {
     // /da, /Da, /dA: a command's name has one spelling (another differing only
     // by case is refused), so the other spellings are caught here and answered
     // like /DA, without reaching the model.
-    if (/^\s*\/da\s*$/i.test(e.text) && !e.origin) {
+    // Only the person's own message (terminal, desktop app, phone), not one
+    // a plugin, a schedule or another session sent.
+    const own = !e.origin || ['composer', 'bridge', 'sdk', 'unclassified'].includes(e.origin.kind)
+    if (own && /^\s*\/da\s*$/i.test(e.text)) {
       const err = await launch($, true)
       return { drop: err ?? HERE }
     }

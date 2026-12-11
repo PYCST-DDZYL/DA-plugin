@@ -125,7 +125,7 @@ test('/da, /Da and /dA call DA up like /DA, without reaching the model', async (
     return { text: e.text }
   })
   for (const text of ['/da', '/Da', ' /dA ']) {
-    const r: any = await $.prompt.submit({ text } as any)
+    const r: any = await $.prompt.submit({ text, origin: { kind: 'composer' } } as any)
     expect(r.drop).toContain('DA 来了')
   }
   expect(reached).toBe(0)
@@ -133,7 +133,8 @@ test('/da, /Da and /dA call DA up like /DA, without reaching the model', async (
   // anything else goes on to the model
   await $.prompt.submit({ text: '/data please' } as any)
   await $.prompt.submit({ text: 'fix the /da route' } as any)
-  expect(reached).toBe(2)
+  await $.prompt.submit({ text: '/da', origin: { kind: 'plugin', plugin: 'x' } } as any)
+  expect(reached).toBe(3)
 })
 
 test('waiting on the person knocks: one file per Claude Code, gone once the session moves on', async ($, on) => {
