@@ -1,7 +1,7 @@
 {
   "name": "da-plugin-buddy",
   "productName": "晃晃",
-  "version": "1.2.17",
+  "version": "1.2.18",
   "description": "A Live2D desktop buddy that sways harder the busier Claude Code is",
   "main": "main.js",
   "license": "GPL-3.0-only",
