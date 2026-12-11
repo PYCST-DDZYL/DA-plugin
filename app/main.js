@@ -137,8 +137,20 @@ process.on('uncaughtException', e => {
 const PID_CHECK_MS = 3000
 const timers = []
 let quitting = false
+// Why DA left or what went wrong, kept small: ~/.da-plugin/da.log
+const DA_LOG = path.join(os.homedir(), '.da-plugin', 'da.log')
+function note(text) {
+  const line = `${new Date().toISOString()} v${app.getVersion()} ${text}\n`
+  if (process.env.WOBBLE_DEBUG) fs.appendFileSync(process.env.WOBBLE_DEBUG, line)
+  try {
+    fs.mkdirSync(path.dirname(DA_LOG), { recursive: true })
+    if (fs.existsSync(DA_LOG) && fs.statSync(DA_LOG).size > 64 * 1024) fs.renameSync(DA_LOG, DA_LOG + '.old')
+    fs.appendFileSync(DA_LOG, line)
+  } catch {}
+}
+process.on('uncaughtException', e => note(`error ${String((e && e.stack) || e).slice(0, 600)}`))
 function quit(why = '') {
-  if (process.env.WOBBLE_DEBUG) fs.appendFileSync(process.env.WOBBLE_DEBUG, `${new Date().toISOString()} quit ${why}\n`)
+  note(`quit ${why}`)
   if (quitting) return
   quitting = true
   app.quit()
@@ -478,6 +490,17 @@ function createWindow() {
   win.on('moved', () => {
     if (!dragging) fitToScreen()
   })
+  // Only "quit DA" in the settings closes it: not Alt+F4 while it has focus,
+  // nor Windows closing windows of a busy app.
+  win.on('close', e => {
+    if (!quitting) e.preventDefault()
+  })
+  // Its page crashed or was killed (graphics driver, low memory): load it again.
+  const w = win
+  w.webContents.on('render-process-gone', (_e, d) => {
+    note(`page gone ${d && d.reason}`)
+    if (!quitting) setTimeout(() => live(w) && w.reload(), 1000)
+  })
 }
 
 // "It needs your click": anything that waits for the person to press
@@ -678,7 +701,17 @@ app.whenReady().then(() => {
   }
 })
 
-app.on('window-all-closed', () => quit('window closed'))
+app.on('window-all-closed', () => {
+  // the buddy's own window went anyway: open it again rather than leave
+  if (quitting || snapshotMode) return quit('window closed')
+  note('window closed: opening it again')
+  createWindow()
+  win.webContents.on('did-finish-load', () => {
+    sendFx()
+    sendLevel()
+    updateVisibility()
+  })
+})
 // Every new Claude Code session (or /DA, or the shortcut) launches us again.
 app.on('second-instance', (_e, argv, _cwd, data) => {
   if (quitting) return // already leaving (handing over, or the last session ended)
