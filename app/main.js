@@ -1,7 +1,8 @@
 const { app, BrowserWindow, ipcMain, screen } = require('electron')
 const fs = require('fs')
 const path = require('path')
-const { spawn } = require('child_process')
+const os = require('os')
+const { spawn, execFile } = require('child_process')
 const { Activity } = require('./activity')
 const { Foreground, ancestors } = require('./foreground')
 
@@ -254,7 +255,44 @@ function checkPids() {
   for (const pid of claudePids.keys()) if (!alive(pid)) claudePids.delete(pid)
   for (const pid of convs.keys()) if (!claudePids.has(pid)) convs.delete(pid)
   pickOwner()
+  if (!claudePids.size && waitsForCodex()) return adoptCodex()
   if (hadSessions && !claudePids.size && !config.stay && !settingsWin) quit()
+}
+// A buddy opened from Codex stays when the Codex app closes: hidden, reading
+// its chats, so the next $DA or /DA brings it up at once (activity 'summon')
+// instead of waiting for the model to run the start script. Windows only:
+// elsewhere it can't tell when Codex is in front, so it would never hide.
+function waitsForCodex() {
+  return codexDirs.size > 0 && process.platform === 'win32' && !snapshotMode
+}
+// Follow the Codex app again once it runs (its codex.exe app-server).
+let adopting = false
+function adoptCodex() {
+  if (adopting) return
+  adopting = true
+  execFile('tasklist', ['/FI', 'IMAGENAME eq codex.exe', '/FO', 'CSV', '/NH'], { windowsHide: true, timeout: 10000 }, (_err, out) => {
+    adopting = false
+    if (quitting || claudePids.size) return
+    const pids = [...String(out || '').matchAll(/^"codex\.exe","(\d+)"/gim)].map(m => Number(m[1])).slice(0, 4)
+    if (pids.length) addPids(pids.map(p => `--claude-pid=${p}`))
+  })
+}
+// $DA / /DA typed in a Codex chat (see waitsForCodex). The note tells the
+// skill, which reads it, that DA is already here: no start script to run.
+const SUMMONED = path.join(os.homedir(), '.da-plugin', 'summoned')
+function summonFor(file) {
+  if (quitting) return
+  let pid = -1
+  for (const [p, c] of convs) if (c.key === file) pid = p
+  setOwner(pid, file)
+  summonedAt = Date.now()
+  bringToCursorScreen()
+  updateVisibility()
+  try {
+    fs.mkdirSync(path.dirname(SUMMONED), { recursive: true })
+    fs.writeFileSync(SUMMONED, `${Date.now()} ${file}\n`)
+  } catch {}
+  if (!claudePids.size) adoptCodex()
 }
 function claudeInFront() {
   if (fgPid === process.pid) return true // the buddy itself
@@ -471,6 +509,7 @@ app.whenReady().then(() => {
     liveLevel = lv
     sendLevel()
   })
+  activity.on('summon', summonFor)
   activity.start()
   for (const d of claudeDirs) activity.addRoot(path.join(d, 'projects'))
   for (const d of codexDirs) activity.addRoot(path.join(d, 'sessions'))
