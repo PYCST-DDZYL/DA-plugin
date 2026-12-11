@@ -1,6 +1,6 @@
-<h1 align="center">DA plugin · 奥德 月工</h1>
+<h1 align="center">DA plugin · 奥德刚</h1>
 
-<p align="center">A little buddy, "DA", who lives on your desktop and works along with Claude Code or Codex.</p>
+<p align="center">A little buddy, 奥德刚 (Aodegang), who lives on your desktop and works along with Claude Code or Codex.</p>
 
 <p align="center">
   <a href="README.md"><img alt="简体中文" src="https://img.shields.io/badge/%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-555?style=for-the-badge"></a>
@@ -12,15 +12,15 @@
 
 ## What it does
 
-- The busier the AI gets, the harder DA wobbles; it celebrates when the work is done
-- When the AI waits for you to allow something, DA knocks on the screen; wait longer and it bounces, longer still and it falls asleep
+- The busier the AI gets, the harder 奥德刚 wobbles; it celebrates when the work is done
+- When the AI waits for you to allow something, 奥德刚 knocks on the screen; wait longer and it bounces, longer still and it falls asleep
 - When idle it now and then looks around, winks, hums a tune, blows bubble gum or dozes off
 - Click it and it reacts
 - With several conversations open, it follows the one it was called up from; call it once in another to switch (`/DA` in Claude Code, `$DA` in Codex)
 
 ## Install (Claude Code)
 
-Send this to Claude Code. Then start a new conversation and DA comes up on its own (the first time it downloads about 100 MB, so give it a minute or two):
+Send this to Claude Code. Then start a new conversation and 奥德刚 comes up on its own (the first time it downloads about 100 MB, so give it a minute or two):
 
 ```
 Install this Claude Code plugin for me: https://github.com/PYCST-DDZYL/DA-plugin
@@ -41,22 +41,22 @@ codex plugin marketplace add PYCST-DDZYL/DA-plugin
 codex plugin add da-plugin@da-plugin
 Then run the plugin's codex/start.ps1 once (with powershell -ExecutionPolicy Bypass -File;
 macOS / Linux: codex/start.sh), outside
-the sandbox: it downloads what DA needs (about 100 MB) and brings DA up
+the sandbox: it downloads what 奥德刚 needs (about 100 MB) and brings 奥德刚 up
 When done, tell me that $DA calls it
 ```
 
-Once installed, type `$DA` and DA shows up about a second after you send it (Codex's `/` menu holds only its own commands, so it's `$DA` here). While DA is running, `$DA` in ChatGPT Chat or Work calls it too. When Codex waits for your approval, it knocks.
+Once installed, type `$DA` and 奥德刚 shows up about a second after you send it (Codex's `/` menu holds only its own commands, so it's `$DA` here). While 奥德刚 is running, `$DA` in ChatGPT Chat or Work calls it too. When Codex waits for your approval, it knocks.
 
-To have DA come up with every new conversation, also trust its hooks (optional; it works without): in the Codex app open DA plugin on the Plugins page and click "Trust all" under Hooks; in the CLI type `/hooks`.
+To have 奥德刚 come up with every new conversation, also trust its hooks (optional; it works without): in the Codex app open DA plugin on the Plugins page and click "Trust all" under Hooks; in the CLI type `/hooks`.
 
 ## How to use
 
 Move: drag · Size: scroll wheel · Settings: right-click · Not showing: `/DA` in Claude Code, `$DA` in Codex
 
-By default DA shows in every app. To have it show only while Claude Code or Codex is in front, right-click → Display, and turn off "Show in every app".
+By default 奥德刚 shows in every app. To have it show only while Claude Code or Codex is in front, right-click → Display, and turn off "Show in every app".
 
 Tested on Windows so far; macOS / Linux should work but have not been tried on real machines.
 
-If something goes wrong: DA writes why it quit to `%USERPROFILE%\.da-plugin\da.log` (macOS / Linux: `~/.da-plugin/da.log`); attach it to an issue.
+If something goes wrong: 奥德刚 writes why it quit to `%USERPROFILE%\.da-plugin\da.log` (macOS / Linux: `~/.da-plugin/da.log`); attach it to an issue.
 
 Uninstall: `claude plugin uninstall da-plugin@da-plugin` in Claude Code, `codex plugin remove da-plugin@da-plugin` in Codex

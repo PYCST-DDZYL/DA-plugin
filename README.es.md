@@ -1,6 +1,6 @@
-<h1 align="center">DA plugin · 奥德 月工</h1>
+<h1 align="center">DA plugin · 奥德刚</h1>
 
-<p align="center">Un pequeño personaje, «DA», que vive en tu escritorio y trabaja junto a Claude Code o Codex.</p>
+<p align="center">Un pequeño personaje, «奥德刚» (Aodegang), que vive en tu escritorio y trabaja junto a Claude Code o Codex.</p>
 
 <p align="center">
   <a href="README.md"><img alt="简体中文" src="https://img.shields.io/badge/%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-555?style=for-the-badge"></a>
@@ -12,15 +12,15 @@
 
 ## Qué hace
 
-- Cuanto más trabaja la IA, más se bambolea DA; celebra cuando termina
-- Cuando la IA espera a que permitas algo, DA golpea la pantalla; si tardas, rebota, y si tardas más, se duerme
+- Cuanto más trabaja la IA, más se bambolea 奥德刚; celebra cuando termina
+- Cuando la IA espera a que permitas algo, 奥德刚 golpea la pantalla; si tardas, rebota, y si tardas más, se duerme
 - Cuando está libre, de vez en cuando mira a los lados, guiña un ojo, tararea, hace globos de chicle o se echa una siesta
 - Haz clic en él y reacciona
 - Con varias conversaciones abiertas, sigue a aquella desde la que lo llamaste; llámalo una vez en otra para cambiar (`/DA` en Claude Code, `$DA` en Codex)
 
 ## Instalación (Claude Code)
 
-Envía esto a Claude Code. Luego abre una conversación nueva y DA aparece solo (la primera vez descarga unos 100 MB: espera un minuto o dos):
+Envía esto a Claude Code. Luego abre una conversación nueva y 奥德刚 aparece solo (la primera vez descarga unos 100 MB: espera un minuto o dos):
 
 ```
 Instálame este plugin de Claude Code: https://github.com/PYCST-DDZYL/DA-plugin
@@ -41,22 +41,22 @@ codex plugin marketplace add PYCST-DDZYL/DA-plugin
 codex plugin add da-plugin@da-plugin
 Después ejecuta una vez codex/start.ps1 del plugin (con powershell -ExecutionPolicy Bypass -File;
 macOS / Linux: codex/start.sh), fuera
-del sandbox: descarga lo que DA necesita (unos 100 MB) y hace aparecer a DA
+del sandbox: descarga lo que 奥德刚 necesita (unos 100 MB) y hace aparecer a 奥德刚
 Al terminar, dime que $DA lo llama
 ```
 
-Una vez instalado, escribe `$DA` y DA aparece un segundo después de enviarlo (el menú `/` de Codex solo admite sus propios comandos, así que aquí es `$DA`). Con DA en marcha, `$DA` en Chat o Work de ChatGPT también lo llama. Cuando Codex espera tu aprobación, llama al cristal.
+Una vez instalado, escribe `$DA` y 奥德刚 aparece un segundo después de enviarlo (el menú `/` de Codex solo admite sus propios comandos, así que aquí es `$DA`). Con 奥德刚 en marcha, `$DA` en Chat o Work de ChatGPT también lo llama. Cuando Codex espera tu aprobación, llama al cristal.
 
-Para que DA aparezca con cada conversación nueva, confía también en sus hooks (opcional; funciona sin ello): en la app de Codex abre DA plugin en la página Plugins y pulsa «Trust all» en Hooks; en la CLI escribe `/hooks`.
+Para que 奥德刚 aparezca con cada conversación nueva, confía también en sus hooks (opcional; funciona sin ello): en la app de Codex abre DA plugin en la página Plugins y pulsa «Trust all» en Hooks; en la CLI escribe `/hooks`.
 
 ## Cómo se usa
 
 Mover: arrastrar · Tamaño: rueda del ratón · Ajustes: clic derecho · No aparece: `/DA` en Claude Code, `$DA` en Codex
 
-Por defecto DA aparece en todas las apps. Para que solo aparezca con Claude Code o Codex al frente, clic derecho → «显示方式» (Display) y desactiva «在所有软件里都显示» (mostrar en todas las apps).
+Por defecto 奥德刚 aparece en todas las apps. Para que solo aparezca con Claude Code o Codex al frente, clic derecho → «显示方式» (Display) y desactiva «在所有软件里都显示» (mostrar en todas las apps).
 
 Probado en Windows por ahora; macOS / Linux deberían funcionar, pero no se han probado en equipos reales.
 
-Si algo falla: DA anota por qué se cerró en `%USERPROFILE%\.da-plugin\da.log` (macOS / Linux: `~/.da-plugin/da.log`); adjúntalo a un issue.
+Si algo falla: 奥德刚 anota por qué se cerró en `%USERPROFILE%\.da-plugin\da.log` (macOS / Linux: `~/.da-plugin/da.log`); adjúntalo a un issue.
 
 Desinstalar: `claude plugin uninstall da-plugin@da-plugin` en Claude Code, `codex plugin remove da-plugin@da-plugin` en Codex

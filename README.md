@@ -1,6 +1,6 @@
 <h1 align="center">DA plugin · 奥德刚</h1>
 
-<p align="center">住在桌面上的小人「DA」，跟着 Claude Code 或 Codex 一起干活。</p>
+<p align="center">住在桌面上的小人「奥德刚」，跟着 Claude Code 或 Codex 一起干活。</p>
 
 <p align="center">
   <a href="README.md"><img alt="简体中文" src="https://img.shields.io/badge/%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-e8743b?style=for-the-badge"></a>
@@ -20,7 +20,7 @@
 
 ## 安装（Claude Code）
 
-把这段话发给 Claude Code。装完开一个新对话，DA 会自己出来（第一次要下载约 100 MB，等一两分钟）：
+把这段话发给 Claude Code。装完开一个新对话，奥德刚会自己出来（第一次要下载约 100 MB，等一两分钟）：
 
 ```
 帮我安装这个 Claude Code 插件：https://github.com/PYCST-DDZYL/DA-plugin
@@ -41,22 +41,22 @@ codex plugin marketplace add PYCST-DDZYL/DA-plugin
 codex plugin add da-plugin@da-plugin
 最后在沙盒外运行一次插件里的 codex/start.ps1（用 powershell -ExecutionPolicy Bypass -File 运行；
 macOS / Linux 是 codex/start.sh），
-它会下载 DA 需要的东西（约 100 MB）并把 DA 叫出来
+它会下载奥德刚需要的东西（约 100 MB）并把奥德刚叫出来
 全部做完后告诉我：以后输入 $DA 就能叫它
 ```
 
-装好后输入 `$DA` 就能叫它，发出去一秒左右它就出来（Codex 的 `/` 只能放它自带的命令，所以这里用 `$DA`）。DA 开着时，在 ChatGPT 的聊天或 Work 里输入 `$DA` 也能叫它。Codex 等你点允许时，它会敲玻璃。
+装好后输入 `$DA` 就能叫它，发出去一秒左右它就出来（Codex 的 `/` 只能放它自带的命令，所以这里用 `$DA`）。奥德刚开着时，在 ChatGPT 的聊天或 Work 里输入 `$DA` 也能叫它。Codex 等你点允许时，它会敲玻璃。
 
-想让每开一个新对话 DA 都自己出来，可以再信任一下它的 hooks（不信任也能正常用）：桌面版在插件页面打开 DA plugin，Hooks 一栏点「全部信任」；命令行版输入 `/hooks`。
+想让每开一个新对话 奥德刚都自己出来，可以再信任一下它的 hooks（不信任也能正常用）：桌面版在插件页面打开 DA plugin，Hooks 一栏点「全部信任」；命令行版输入 `/hooks`。
 
 ## 怎么用
 
 拖动：按住拖 · 大小：滚轮 · 设置：右键 · 没出来：Claude Code 输入 `/DA`，Codex 输入 `$DA`
 
-默认 DA 在所有软件里都显示。想让它只在 Claude Code 或 Codex 在最前面时出现，右键 →「显示方式」，关掉「在所有软件里都显示」。
+默认奥德刚在所有软件里都显示。想让它只在 Claude Code 或 Codex 在最前面时出现，右键 →「显示方式」，关掉「在所有软件里都显示」。
 
 目前只在 Windows 上实测过；macOS / Linux 应该能用，但还没在真机上试过。
 
-出问题时：DA 每次退出的原因记在 `%USERPROFILE%\.da-plugin\da.log`（macOS / Linux 是 `~/.da-plugin/da.log`），提 issue 时附上它。
+出问题时：奥德刚每次退出的原因记在 `%USERPROFILE%\.da-plugin\da.log`（macOS / Linux 是 `~/.da-plugin/da.log`），提 issue 时附上它。
 
 卸载：Claude Code 运行 `claude plugin uninstall da-plugin@da-plugin`，Codex 运行 `codex plugin remove da-plugin@da-plugin`
