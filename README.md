@@ -39,7 +39,8 @@ claude plugin install da-plugin@da-plugin
 依次运行（被沙盒拦住就申请在沙盒外运行）：
 codex plugin marketplace add PYCST-DDZYL/DA-plugin
 codex plugin add da-plugin@da-plugin
-最后在沙盒外运行一次插件里的 codex/start.ps1（macOS / Linux 是 codex/start.sh），
+最后在沙盒外运行一次插件里的 codex/start.ps1（用 powershell -ExecutionPolicy Bypass -File 运行；
+macOS / Linux 是 codex/start.sh），
 它会下载 DA 需要的东西（约 100 MB）并把 DA 叫出来
 全部做完后告诉我：以后输入 $DA 就能叫它
 ```
@@ -53,5 +54,9 @@ codex plugin add da-plugin@da-plugin
 拖动：按住拖 · 大小：滚轮 · 设置：右键 · 没出来：Claude Code 输入 `/DA`，Codex 输入 `$DA`
 
 默认 DA 在所有软件里都显示。想让它只在 Claude Code 或 Codex 在最前面时出现，右键 →「显示方式」，关掉「在所有软件里都显示」。
+
+目前只在 Windows 上实测过；macOS / Linux 应该能用，但还没在真机上试过。
+
+出问题时：DA 每次退出的原因记在 `%USERPROFILE%\.da-plugin\da.log`（macOS / Linux 是 `~/.da-plugin/da.log`），提 issue 时附上它。
 
 卸载：Claude Code 运行 `claude plugin uninstall da-plugin@da-plugin`，Codex 运行 `codex plugin remove da-plugin@da-plugin`

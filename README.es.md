@@ -39,7 +39,8 @@ Instálame este plugin de Codex: https://github.com/PYCST-DDZYL/DA-plugin
 Ejecuta en orden (si el sandbox bloquea alguno, pide ejecutarlo fuera del sandbox):
 codex plugin marketplace add PYCST-DDZYL/DA-plugin
 codex plugin add da-plugin@da-plugin
-Después ejecuta una vez codex/start.ps1 del plugin (macOS / Linux: codex/start.sh), fuera
+Después ejecuta una vez codex/start.ps1 del plugin (con powershell -ExecutionPolicy Bypass -File;
+macOS / Linux: codex/start.sh), fuera
 del sandbox: descarga lo que DA necesita (unos 100 MB) y hace aparecer a DA
 Al terminar, dime que $DA lo llama
 ```
@@ -53,5 +54,9 @@ Para que DA aparezca con cada conversación nueva, confía también en sus hooks
 Mover: arrastrar · Tamaño: rueda del ratón · Ajustes: clic derecho · No aparece: `/DA` en Claude Code, `$DA` en Codex
 
 Por defecto DA aparece en todas las apps. Para que solo aparezca con Claude Code o Codex al frente, clic derecho → «显示方式» (Display) y desactiva «在所有软件里都显示» (mostrar en todas las apps).
+
+Probado en Windows por ahora; macOS / Linux deberían funcionar, pero no se han probado en equipos reales.
+
+Si algo falla: DA anota por qué se cerró en `%USERPROFILE%\.da-plugin\da.log` (macOS / Linux: `~/.da-plugin/da.log`); adjúntalo a un issue.
 
 Desinstalar: `claude plugin uninstall da-plugin@da-plugin` en Claude Code, `codex plugin remove da-plugin@da-plugin` en Codex
