@@ -527,6 +527,17 @@ test('Codex: an async question card knocks until answered, even after the turn e
   assert.strictEqual(a.waitingSince, 0)
 })
 
+test('called from Codex, DA ignores Claude Code; called from Claude Code, it ignores Codex', () => {
+  const a = new Activity({ root: 'x', now: () => 1 })
+  const codex = 'C:/c/sessions/2026/01/01/rollout-2026-01-01T00-00-00-abc.jsonl'
+  const claude = 'C:/u/.claude/projects/p/0f55f554-5e45-4860-9f80-2fc1798f82d5.jsonl'
+  assert.ok(a.counts(codex) && a.counts(claude))
+  a.setAgent('codex')
+  assert.ok(a.counts(codex) && !a.counts(claude))
+  a.setAgent('claude')
+  assert.ok(!a.counts(codex) && a.counts(claude))
+})
+
 test('a question to the person starts the "needs your click" clock', () => {
   const h = harness()
   h.prompt()

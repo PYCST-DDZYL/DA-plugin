@@ -24,7 +24,7 @@ $web = New-Object System.Windows.Automation.PropertyCondition($A::AutomationIdPr
 # anything" / "Ask ChatGPT", "Work with ChatGPT"). Mid-run it reads "Working..."
 # and names neither: the page last seen stands.
 $edit = New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::Edit)
-$gptTag = '?'; $gptPid = ''; $gptN = 0
+$gptTag = 'codex'; $gptPid = ''; $gptN = 0
 $last = ''; $lastPid = -1; $name = ''; $tick = 0
 # $DA from ChatGPT Work or Chat, or Codex: the DA skill runs codex/here.ps1 in
 # Codex's sandbox, which can neither open a window nor write where DA looks.
@@ -64,7 +64,7 @@ while ($true) {
       $d = $A::FromHandle($h).FindFirst([System.Windows.Automation.TreeScope]::Descendants, $web)
       if ($d) {
         $labels = ($d.FindAll([System.Windows.Automation.TreeScope]::Descendants, $edit) | ForEach-Object { $_.Current.Name }) -join ' '
-        if ($labels -match 'Codex') { $gptTag = 'code' } elseif ($labels -match 'ChatGPT') { $gptTag = 'other' }
+        if ($labels -match 'Codex') { $gptTag = 'codex' } elseif ($labels -match 'ChatGPT') { $gptTag = 'other' }
       }
     } catch {}
     $tag = $gptTag
@@ -84,7 +84,8 @@ const PS = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Enc
 
 // Emits 'change' with the foreground window's process id and a tag: 'code' or
 // 'other' when it is the Claude desktop app on its Code page or on another page
-// (Chat, Cowork), or the ChatGPT app on Codex or on ChatGPT Chat / Work; '?'
+// (Chat, Cowork), 'codex' or 'other' for the ChatGPT app on Codex or on ChatGPT
+// Chat / Work; '?'
 // when that app's page can't be read yet, '-' for any other app.
 class Foreground extends EventEmitter {
   start() {

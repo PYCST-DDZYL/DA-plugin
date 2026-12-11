@@ -89,6 +89,8 @@ const POLL_DAYS = 3
 const DA_CALL = /(^|[\s[(])\$(da-plugin:)?da(\]|\s|$)|^\s*\/da(\s|$)/i
 // Instructions and context Codex adds as a "user" message (AGENTS.md, the
 // environment), not something the person typed.
+// Codex writes rollout-<time>-<id>.jsonl; Claude Code <id>.jsonl
+const agentOfFile = file => (/^rollout-.*\.jsonl$/.test(path.basename(file)) ? 'codex' : 'claude')
 function isCodexContext(p) {
   const parts = Array.isArray(p.content) ? p.content : []
   return parts.length > 0 && parts.every(c => /^\s*(<|# AGENTS\.md)/.test((c && c.text) || ''))
@@ -159,8 +161,14 @@ class Activity extends EventEmitter {
     const { id } = this.owner
     return f === this.owner.path || f.includes('/' + id + '/') || (id.length >= 8 && path.basename(f).includes(id))
   }
+  // DA answers only to the coding agent it was called from ('claude' or
+  // 'codex'): another agent's work, questions and Allow prompts are not its.
+  setAgent(agent) {
+    this.agent = agent || null
+  }
   counts(file) {
-    return !this.owner || !this.ownerSeen || this.isOwner(file)
+    if (this.owner && this.ownerSeen) return this.isOwner(file)
+    return !this.agent || agentOfFile(file) === this.agent
   }
 
   // Called up with no conversation named (Codex's /DA skill): the one that

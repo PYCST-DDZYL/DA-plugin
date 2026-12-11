@@ -197,7 +197,22 @@ function addCodex(argv) {
 const convs = new Map() // pid -> { key, at }
 let ownerPid = 0 // 0 none, -1 claimed with no pid known (kept until the next /DA)
 let ownerKey = null
+// Which coding agent DA answers to: the one it was last called from.
+let ownerAgent = null // 'claude', 'codex', or null (both)
+const codexPids = new Set() // Codex processes (start.ps1 passes --codex-home with them)
+function agentOf(pid, key) {
+  if (key) return /^rollout-.*\.jsonl$/.test(path.basename(key)) ? 'codex' : 'claude'
+  if (pid > 0) return codexPids.has(pid) ? 'codex' : 'claude'
+  return null
+}
+function setAgent(agent) {
+  if (!agent || agent === ownerAgent) return
+  ownerAgent = agent
+  if (process.env.WOBBLE_DEBUG) fs.appendFileSync(process.env.WOBBLE_DEBUG, `${new Date().toISOString()} agent ${agent}\n`)
+  activity?.setAgent(agent)
+}
 function setOwner(pid, key) {
+  setAgent(agentOf(pid, key))
   ownerPid = pid
   if (process.env.WOBBLE_DEBUG && (key || null) !== ownerKey) fs.appendFileSync(process.env.WOBBLE_DEBUG, `${new Date().toISOString()} owner ${pid} ${key}\n`)
   ownerKey = key || null
@@ -243,6 +258,12 @@ function addPids(argv) {
   }
   addDirs(argv)
   addCodex(argv)
+  if (argv.some(a => a.startsWith('--codex-home='))) {
+    for (const a of argv) {
+      const m = /^--claude-pid=(\d+)$/.exec(a)
+      if (m) codexPids.add(Number(m[1]))
+    }
+  }
   let first = 0
   for (const a of argv) {
     const m = /^--claude-pid=(\d+)$/.exec(a)
@@ -346,9 +367,12 @@ function summonedNotes() {
 function claudeInFront() {
   if (fgPid === process.pid) return true // the buddy itself
   // The Claude desktop app: only its Code page counts, not Chat or Cowork.
+  // Only the agent DA was called from counts ('codex': the ChatGPT app's
+  // Codex page; 'code': Claude's Code page or a terminal running Claude Code).
   if (fgTag === 'other') return false
-  if (fgTag === 'code' || fgTag === '?') return true
-  for (const ids of claudePids.values()) if (ids.has(fgPid)) return true
+  if (fgTag === 'codex') return ownerAgent !== 'claude'
+  if (fgTag === 'code' || fgTag === '?') return ownerAgent !== 'codex'
+  for (const [pid, ids] of claudePids) if (ids.has(fgPid) && (!ownerAgent || agentOf(pid) === ownerAgent)) return true
   return false
 }
 
@@ -392,6 +416,7 @@ function applyMode() {
 // Codex chat already summoned DA as the message arrived: then nothing to do.
 foreground.on('call', () => {
   if (quitting || Date.now() - summonedAt < 5000) return
+  setAgent('codex') // called from the ChatGPT app (Codex, Work or Chat)
   summonedAt = Date.now()
   bringToCursorScreen()
   updateVisibility()
@@ -546,6 +571,8 @@ function checkAsk() {
       continue
     }
     for (const f of names) {
+      // another agent's prompt: not DA's to knock for (left for its own DA)
+      if (ownerAgent && (f.startsWith('.da-ask-codex-') ? 'codex' : 'claude') !== ownerAgent) continue
       const p = path.join(d, f)
       try {
         const age = now - fs.statSync(p).mtimeMs
@@ -597,6 +624,7 @@ app.whenReady().then(() => {
   codexHome = process.env.CODEX_HOME || path.join(os.homedir(), '.codex')
   if (!snapshotMode && !codexDirs.has(codexHome) && fs.existsSync(path.join(codexHome, 'sessions'))) activity.addRoot(path.join(codexHome, 'sessions'))
   activity.setOwner(ownerKey)
+  activity.setAgent(ownerAgent)
   applyMode()
   timers.push(setInterval(updateVisibility, 1000), setInterval(checkPids, PID_CHECK_MS), setInterval(checkAsk, 300))
   if (!snapshotMode) {
