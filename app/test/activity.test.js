@@ -486,6 +486,21 @@ test('Codex: an imported old conversation mentioning $DA does not call DA', () =
   fs.rmSync(dir, { recursive: true, force: true })
 })
 
+test('Codex: a Plan mode question asked from inside a script waits for the click', () => {
+  let now = 1_000_000
+  const a = new Activity({ root: 'x', now: () => now })
+  const F = 'rollout-2026-01-01T00-00-00-q.jsonl'
+  const line = o => a.onLine(F, JSON.stringify(o))
+  line({ type: 'turn_context', payload: { approval_policy: 'never', approvals_reviewer: 'auto_review' } })
+  line({ type: 'event_msg', payload: { type: 'task_started' } })
+  line({ type: 'response_item', payload: { type: 'custom_tool_call', call_id: 'q1', name: 'exec', input: 'const r = await tools.request_user_input({questions:[{id:"a",question:"Go on?"}]})' } })
+  a.tick()
+  assert.ok(a.waitingSince > 0)
+  line({ type: 'response_item', payload: { type: 'custom_tool_call_output', call_id: 'q1', output: 'Script completed\nOutput: {"answers":{}}' } })
+  a.tick()
+  assert.strictEqual(a.waitingSince, 0)
+})
+
 test('a question to the person starts the "needs your click" clock', () => {
   const h = harness()
   h.prompt()

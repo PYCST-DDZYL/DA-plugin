@@ -418,7 +418,10 @@ class Activity extends EventEmitter {
     if (CODEX_CALL.test(type)) {
       const name = p.name || (type === 'local_shell_call' ? 'local_shell' : '')
       // a command that asks to run outside the sandbox waits for the person's Allow
-      const escalate = !s.autoOk && CODEX_ESCALATE.test(String(p.input || '') + String(p.arguments || ''))
+      // or a question (Plan mode) asked from inside a script: also waits on a click
+      const escalate =
+        (!s.autoOk && CODEX_ESCALATE.test(String(p.input || '') + String(p.arguments || ''))) ||
+        /\btools\.request_user_input\s*\(/.test(String(p.input || ''))
       // waiting on a script that went on in the background: which one
       let cell
       if (name === 'wait') {
