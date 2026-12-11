@@ -173,9 +173,14 @@ class Activity extends EventEmitter {
 
   // Called up with no conversation named (Codex's /DA skill): the one that
   // wrote last, within the last few seconds, is the one that asked.
-  claimRecent(within = 15000) {
+  // agent: only that agent's conversations (a call from Codex never claims a
+  // busy Claude Code one).
+  claimRecent(within = 15000, agent = null) {
     let best = null
-    for (const [file, s] of this.sessions) if (this.now() - s.last <= within && (!best || s.last > best.last)) best = { file, last: s.last }
+    for (const [file, s] of this.sessions) {
+      if (agent && agentOfFile(file) !== agent) continue
+      if (this.now() - s.last <= within && (!best || s.last > best.last)) best = { file, last: s.last }
+    }
     if (best) this.setOwner(best.file)
     return best ? best.file : null
   }

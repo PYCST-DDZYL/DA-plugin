@@ -538,6 +538,18 @@ test('called from Codex, DA ignores Claude Code; called from Claude Code, it ign
   assert.ok(!a.counts(codex) && a.counts(claude))
 })
 
+test('a call from Codex claims the latest Codex chat, never a busier Claude Code one', () => {
+  let now = 1_000_000
+  const a = new Activity({ root: 'x', now: () => now })
+  const codex = 'rollout-2026-01-01T00-00-00-abc.jsonl'
+  const claude = '0f55f554-5e45-4860-9f80-2fc1798f82d5.jsonl'
+  a.onLine(codex, JSON.stringify({ type: 'event_msg', payload: { type: 'task_started' } }))
+  a.onLine(codex, JSON.stringify({ type: 'response_item', payload: { type: 'function_call', call_id: 'c1', name: 'exec_command', arguments: '{}' } }))
+  now += 3000
+  a.onLine(claude, JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 't1', name: 'Bash', input: {} }] } }))
+  assert.strictEqual(a.claimRecent(15000, 'codex'), codex)
+})
+
 test('a question to the person starts the "needs your click" clock', () => {
   const h = harness()
   h.prompt()

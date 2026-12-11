@@ -237,7 +237,9 @@ function addConvs(argv, pid) {
     if (m) convs.set(Number(m[1]), { key: m[2], at: now })
   }
   const summon = argv.includes('--summon')
-  const file = summon && !(pid > 0 && key) ? activity?.claimRecent() : null
+  const fromCodex = argv.some(a => a.startsWith('--codex-home='))
+  if (summon && fromCodex) setAgent('codex')
+  const file = summon && !(pid > 0 && key) ? activity?.claimRecent(15000, fromCodex ? 'codex' : null) : null
   if (summon && pid > 0 && key) setOwner(pid, key)
   else if (file) {
     if (pid > 0) convs.set(pid, { key: file, at: now })
