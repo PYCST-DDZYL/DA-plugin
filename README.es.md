@@ -39,9 +39,17 @@ Instálame este plugin de Codex: https://github.com/PYCST-DDZYL/DA-plugin
 Ejecuta en orden:
 codex plugin marketplace add PYCST-DDZYL/DA-plugin
 codex plugin add da-plugin@da-plugin
+Después ejecuta una vez codex/start.ps1 del plugin (macOS / Linux: codex/start.sh), fuera
+del sandbox: descarga lo que DA necesita (unos 100 MB) y hace aparecer a DA
 ```
 
-Después marca como confiables los hooks de DA (Codex pide tu aprobación para los hooks de un plugin): en la app de Codex, abre DA plugin en Plugins y pulsa «Trust all» en su sección Hooks; en la CLI de Codex, escribe `/hooks` y marca las entradas de DA plugin. Luego abre una conversación nueva. Si DA no aparece, escribe `$DA` en Codex (Codex llama a las skills de un plugin con `$`, no con `/`).
+Queda un paso, y es tuyo (Codex solo ejecuta los hooks de un plugin cuando los apruebas):
+
+- App de Codex: la página Plugins → abre DA plugin → pulsa «Trust all» en su sección Hooks
+- CLI de Codex: escribe `/hooks` y marca como confiables las entradas de DA plugin
+
+Después DA aparece con cada conversación nueva, llama al cristal cuando Codex espera tu aprobación y aparece en un segundo cuando escribes `$DA`.
+Para llamarlo a mano, escribe `$DA` (Codex llama a las skills de un plugin con `$`, no con `/`).
 
 ## Cómo se usa
 
