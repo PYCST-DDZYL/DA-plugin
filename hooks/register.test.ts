@@ -117,6 +117,25 @@ test('a new session registers /DA and starts the buddy', async ($, on) => {
 })
 
 
+test('/da, /Da and /dA call DA up like /DA, without reaching the model', async ($, on) => {
+  const m = machine(on, { platform: 'windows', installed: true })
+  let reached = 0
+  on('prompt.submit', (_: any, e: any) => {
+    reached += 1
+    return { text: e.text }
+  })
+  for (const text of ['/da', '/Da', ' /dA ']) {
+    const r: any = await $.prompt.submit({ text } as any)
+    expect(r.drop).toContain('DA 来了')
+  }
+  expect(reached).toBe(0)
+  expect(m.runs.filter(r => r.argv[0] === 'wscript.exe' && r.argv.includes('--summon')).length).toBe(3)
+  // anything else goes on to the model
+  await $.prompt.submit({ text: '/data please' } as any)
+  await $.prompt.submit({ text: 'fix the /da route' } as any)
+  expect(reached).toBe(2)
+})
+
 test('waiting on the person knocks: one file per Claude Code, gone once the session moves on', async ($, on) => {
   const m = machine(on, { platform: 'windows', installed: true })
   on('session.state', (_: any, e: any) => ({ status: e.status }))

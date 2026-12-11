@@ -96,6 +96,7 @@ async function launch($: EngineInterface, summon = false): Promise<string | unde
 // app/.da-ask-<id> in the plugin's own folder (where the buddy runs from, and
 // watches), and removes it as the call goes ahead or the turn moves on.
 const asking = new Map<string, number>() // tool_use_id -> when it was asked
+const HERE = 'DA 来了：左键拖动，滚轮缩放，右键或齿轮打开设置。'
 async function claudeDir($: EngineInterface): Promise<string | undefined> {
   return `${$.plugin.root}/app`
 }
@@ -164,6 +165,13 @@ export const register: Register = on => {
   // Refused, or the person typed instead: the turn moves on or ends.
   on('prompt.submit', async ($, e, next) => {
     if (asking.size) await unflag($)
+    // /da, /Da, /dA: a command's name has one spelling (another differing only
+    // by case is refused), so the other spellings are caught here and answered
+    // like /DA, without reaching the model.
+    if (/^\s*\/da\s*$/i.test(e.text) && !e.origin) {
+      const err = await launch($, true)
+      return { drop: err ?? HERE }
+    }
     return next(e)
   }).catch(($, e, next) => next(e))
   on('turn.complete', async ($, e, next) => {
@@ -176,12 +184,8 @@ export const register: Register = on => {
   })
 
   on('session.start', async ($, e, next) => {
-    // /DA, and /da too. Should the alias ever be refused, keep /DA alone.
-    const description = '把 DA 叫出来（没出现或关掉了时用）'
-    await $.command
-      .register({ name: 'DA', description, aliases: ['da'] })
-      .catch(() => $.command.register({ name: 'DA', description }))
-      .catch(() => {})
+    // /DA; other spellings (/da, /Da) are caught at prompt.submit
+    await $.command.register({ name: 'DA', description: '把 DA 叫出来（没出现或关掉了时用）' }).catch(() => {})
     void launch($)
       .then(err => {
         if (err) $.ui.log(err)
@@ -191,6 +195,6 @@ export const register: Register = on => {
   })
   on('command.run', { command: 'DA' }, async $ => {
     const err = await launch($, true)
-    return { text: err ?? 'DA 来了：左键拖动，滚轮缩放，右键或齿轮打开设置。' }
+    return { text: err ?? HERE }
   })
 }
