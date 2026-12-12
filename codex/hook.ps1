@@ -1,6 +1,6 @@
 # DA plugin, Codex hooks (Windows). One script for every event (codex/hooks.json):
-#   SessionStart       open the buddy (start.ps1, detached: the first time it
-#                      downloads what the buddy needs, which takes a while)
+#   SessionStart       tell a DA that is already out about this conversation
+#                      (start.ps1 -Auto, detached); never opens one uncalled
 #   PermissionRequest  Codex is about to ask you to approve something: leave
 #                      ~/.da-plugin/ask/.da-ask-codex-<session>; the buddy knocks
 #                      (not when Codex's auto reviewer answers instead of you)

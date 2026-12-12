@@ -6,8 +6,8 @@ const { spawn, execFile } = require('child_process')
 const { Activity } = require('./activity')
 const { Foreground, ancestors } = require('./foreground')
 
-// One buddy at a time: a second launch (every new Claude Code session tries)
-// hands its arguments to the running one and exits. It also says which version
+// One buddy at a time: a second launch (/DA, or a new conversation checking
+// in) hands its arguments to the running one and exits. It also says which version
 // it is: after a plugin update the running (older) buddy hands over to the new
 // one instead of carrying on with old code until the next reboot.
 const LOCK = {
@@ -38,6 +38,13 @@ if (!locked && afterPid) {
   }
 }
 if (!locked) {
+  app.quit()
+  process.exit(0)
+}
+// A conversation that merely started (--if-running) only tells a buddy that
+// is already out about itself (above). With none out, it opens nothing: DA
+// comes up only when called (/DA, $DA, the shortcut).
+if (process.argv.includes('--if-running')) {
   app.quit()
   process.exit(0)
 }
@@ -133,9 +140,10 @@ process.on('uncaughtException', e => {
 })
 
 // ---- when to show --------------------------------------------------------------
-// Only a Claude Code session launches the buddy (the plugin's session.start),
-// so normal chats never start it. Each launch passes the Claude Code process
-// id (--claude-pid=N). In 只在 Claude Code 里 mode the buddy shows while the
+// Only a call launches the buddy (/DA in Claude Code, $DA in Codex, the
+// shortcut); a conversation that starts while it is out joins it quietly
+// (--if-running), so it never pops up uncalled. Each passes the Claude Code
+// process id (--claude-pid=N). In 只在 Claude Code 里 mode the buddy shows while the
 // window in front belongs to one of those sessions (the Claude app, or the
 // terminal / editor it runs in) and leaves when the last of them has exited.
 // A launch with no pid (the desktop shortcut) has no session to follow: it
@@ -167,7 +175,9 @@ const snapshotMode = !!process.env.WOBBLE_SNAPSHOT
 const foreground = new Foreground()
 let fgPid = 0
 let fgTag = '-'
-let summonedAt = Date.now()
+// A buddy taking over from an older one without a call keeps to the rules
+// (no 8 s "here I am"); any other start was a call.
+let summonedAt = afterPid && !process.argv.includes('--summon') ? 0 : Date.now()
 let dragging = false
 
 // Sessions run with their own CLAUDE_CONFIG_DIR keep transcripts there.
@@ -782,7 +792,8 @@ app.on('window-all-closed', () => {
     updateVisibility()
   })
 })
-// Every new Claude Code session (or /DA, or the shortcut) launches us again.
+// /DA, $DA or the shortcut launches us again, and so does a new conversation
+// checking in (--if-running).
 app.on('second-instance', (_e, argv, _cwd, data) => {
   if (quitting) return // already leaving (handing over, or the last session ended)
   if (data && newer(data.version, app.getVersion()) && handOver(data)) return
@@ -790,8 +801,13 @@ app.on('second-instance', (_e, argv, _cwd, data) => {
 })
 function called(argv) {
   addPids(argv)
-  summonedAt = Date.now()
-  bringToCursorScreen()
+  // A conversation that merely started (no --summon: --if-running, or an older
+  // copy's session start) joins the ones DA follows, but brings nothing up.
+  const quiet = argv.includes('--if-running') || (!argv.includes('--summon') && argv.some(a => /^--(claude-pid|session)=/.test(a)))
+  if (!quiet) {
+    summonedAt = Date.now()
+    bringToCursorScreen()
+  }
   updateVisibility()
 }
 

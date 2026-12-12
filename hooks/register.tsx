@@ -1,7 +1,8 @@
-// DA plugin (晃晃): opens the Live2D desktop buddy (../app) with every Claude
-// Code session. The first time, it installs what the buddy needs (Electron and
-// Live2D Cubism Core) with the system's own tools: PowerShell on Windows
-// (app/scripts/setup.ps1), sh + curl on macOS and Linux (app/scripts/setup.sh).
+// DA plugin: /DA opens the Live2D desktop buddy (../app). A Claude Code
+// session that merely starts never opens it: it only tells a buddy that is
+// already out that it is there. The first /DA installs what the buddy needs
+// (Electron and Live2D Cubism Core) with the system's own tools: PowerShell on
+// Windows (app/scripts/setup.ps1), sh + curl on macOS and Linux (app/scripts/setup.sh).
 import type { EngineInterface, Register } from 'claude-code'
 
 type Os = 'windows' | 'macos' | 'linux'
@@ -52,12 +53,15 @@ async function setup($: EngineInterface, app: string, o: Os): Promise<string | u
   }
 }
 
-// summon: /DA, which makes this conversation the one DA follows. A session
-// that just starts only tells DA it is there.
+// summon: /DA, which brings DA up and makes this conversation the one it
+// follows. A session that just starts only tells a DA that is already out it
+// is there (--if-running: the buddy exits at once if none is), and sets
+// nothing up: DA never comes up uncalled.
 async function launch($: EngineInterface, summon = false): Promise<string | undefined> {
   const app = `${$.plugin.root}/app`
   const o = await os($)
   if (!(await ready($, app, o))) {
+    if (!summon) return undefined
     const err = await setup($, app, o)
     if (err) return err
   }
@@ -74,7 +78,7 @@ async function launch($: EngineInterface, summon = false): Promise<string | unde
   // where this session's "needs your click" flags go (claudeDir): a buddy
   // started from another copy (Codex's) looks there too
   pid.push(`--ask-dir=${app}`)
-  if (summon) pid.push('--summon')
+  pid.push(summon ? '--summon' : '--if-running')
   // DA already running from this copy (it beats every 2 s): hand it the
   // arguments in a file it picks up within 0.15 s, instead of starting a
   // second process that only passes them on.
@@ -197,7 +201,8 @@ export const register: Register = on => {
 
   on('session.start', async ($, e, next) => {
     // /DA; other spellings (/da, /Da) are caught at prompt.submit
-    await $.command.register({ name: 'DA', description: '把 DA 叫出来（没出现或关掉了时用）' }).catch(() => {})
+    await $.command.register({ name: 'DA', description: '把 DA 叫出来' }).catch(() => {})
+    // not a call: only tells a DA that is already out about this session
     void launch($)
       .then(err => {
         if (err) $.ui.log(err)

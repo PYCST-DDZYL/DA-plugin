@@ -1,5 +1,5 @@
 {
-  "description": "DA: open the buddy with each session; tell it when Codex waits for your approval. (commandWindows runs codex/hook.ps1 <event>, base64 so no shell can mangle the path.)",
+  "description": "DA: tell a DA that is already out about each session (never opens it uncalled); tell it when Codex waits for your approval. (commandWindows runs codex/hook.ps1 <event>, base64 so no shell can mangle the path.)",
   "hooks": {
     "SessionStart": [
       {

@@ -105,15 +105,44 @@ test('macOS: installs with setup.sh and launches the app bundle', async ($, on) 
   expect(m.runs[1].argv.join(' ')).toContain('Electron.app/Contents/MacOS/Electron')
 })
 
-test('a new session registers /DA and starts the buddy', async ($, on) => {
+test('a new session registers /DA and only checks in with a DA already out', async ($, on) => {
   const m = machine(on, { platform: 'windows', installed: true })
   const specs = m.specs
   on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true } as any)
   // the launch runs unawaited after session.start; let it settle
   for (let i = 0; i < 20 && m.runs.length === 0; i++) await new Promise(r => setTimeout(r, 10))
-  expect(m.runs.some(r => r.argv[0] === 'wscript.exe')).toBe(true)
+  const run = m.runs.find(r => r.argv[0] === 'wscript.exe')
+  expect(run).toBeTruthy()
+  // the buddy exits at once when none is out: nothing comes up uncalled
+  expect(run!.argv).toContain('--if-running')
+  expect(run!.argv).not.toContain('--summon')
   expect(specs[0].name).toBe('DA')
+})
+
+test('a new session on a fresh install downloads nothing and opens nothing', async ($, on) => {
+  const m = machine(on, { platform: 'windows', installed: false })
+  on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true } as any)
+  for (let i = 0; i < 20; i++) await new Promise(r => setTimeout(r, 10))
+  expect(m.runs.length).toBe(0)
+  expect(m.toasts.length).toBe(0)
+})
+
+test('a new session with DA out from this copy: a call file without --summon', async ($, on) => {
+  const m = machine(on, { platform: 'windows', installed: true })
+  on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
+  // learn this copy's app folder from a /DA launch, then mark DA alive there
+  await $.command.run({ command: 'DA' })
+  const app = String(m.runs[0].argv[2]).replace(/[\\/]launch\.vbs$/, '').replace(/\//g, '\\')
+  m.files.set(`${app}\\.da-alive`, `${8e15} 999\n`)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true } as any)
+  for (let i = 0; i < 20; i++) await new Promise(r => setTimeout(r, 10))
+  expect(m.runs.length).toBe(1)
+  const calls = [...m.files.keys()].filter(k => /[\\/]app[\\/]\.da-call-/.test(k))
+  expect(calls.length).toBe(1)
+  expect(m.files.get(calls[0])).toContain('--if-running')
+  expect(m.files.get(calls[0])).not.toContain('--summon')
 })
 
 

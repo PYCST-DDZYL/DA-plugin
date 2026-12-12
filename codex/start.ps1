@@ -1,6 +1,7 @@
 # DA plugin, Codex (Windows): open the buddy; set it up first if needed.
-# Run by hook.ps1 at session start (-Auto: just tells DA this conversation is
-# there), and by the $DA skill (no -Auto: DA follows this conversation from now
+# Run by hook.ps1 at session start (-Auto: only tells a DA that is already out
+# that this conversation is there; sets nothing up and opens nothing), and by
+# the $DA skill (no -Auto: DA comes up and follows this conversation from now
 # on; the skill can't name it, so DA takes the one that just wrote). Prints one line.
 param([int]$CodexPid = 0, [string]$Session = '', [switch]$Auto)
 $ErrorActionPreference = 'Stop'
@@ -21,6 +22,7 @@ if (-not $CodexPid) {
 }
 
 if (-not ((Test-Path $Exe) -and (Test-Path $Core))) {
+  if ($Auto) { exit 0 } # not a call: no download, no DA
   # Several sessions may start at once; only one runs the setup.
   $lock = Join-Path $App '.setup-lock'
   $since = 0
@@ -38,7 +40,7 @@ $codexHome = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $HOME '.c
 $argv = @("--codex-home=$codexHome")
 if ($CodexPid) { $argv += "--claude-pid=$CodexPid" }
 if ($Session) { $argv += "--session=$Session" }
-if (-not $Auto) { $argv += '--summon' }
+if ($Auto) { $argv += '--if-running' } else { $argv += '--summon' }
 try {
   & wscript.exe //nologo (Join-Path $App 'launch.vbs') @argv
   if ($LASTEXITCODE -ne 0) { throw 'wscript' }

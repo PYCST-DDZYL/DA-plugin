@@ -27,7 +27,7 @@
 
 ## 安装（Claude Code）
 
-把这段话发给 Claude Code。装完开一个新对话，奥德刚会自己出来（第一次要下载约 100 MB，等一两分钟）：
+把这段话发给 Claude Code：
 
 ```
 帮我安装这个 Claude Code 插件：https://github.com/PYCST-DDZYL/DA-plugin
@@ -36,6 +36,8 @@ claude plugin marketplace add PYCST-DDZYL/DA-plugin
 claude plugin install da-plugin@da-plugin
 （找不到 claude 命令就用环境变量 CLAUDE_CODE_EXECPATH 指向的程序代替）
 ```
+
+装完开一个新对话，输入 `/DA` 叫奥德刚出来（第一次要下载约 100 MB，等一两分钟）。不叫它，它不会自己冒出来。
 
 ## 安装（Codex）
 
@@ -54,7 +56,7 @@ macOS / Linux 是 codex/start.sh），
 
 装好后输入 `$DA` 就能叫它，发出去一秒左右它就出来（Codex 的 `/` 只能放它自带的命令，所以这里用 `$DA`）。奥德刚开着时，在 ChatGPT 的聊天或 Work 里输入 `$DA` 也能叫它。Codex 等你点允许时，它会敲玻璃。
 
-想让每开一个新对话奥德刚都自己出来，可以再信任一下它的 hooks（不信任也能正常用）：桌面版在插件页面打开 DA plugin，Hooks 一栏点「全部信任」；命令行版输入 `/hooks`。
+建议再信任一下它的 hooks（不信任也能正常用）：桌面版在插件页面打开 DA plugin，Hooks 一栏点「全部信任」；命令行版输入 `/hooks`。
 
 ## 怎么用
 

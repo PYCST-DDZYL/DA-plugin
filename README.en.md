@@ -27,7 +27,7 @@
 
 ## Install (Claude Code)
 
-Send this to Claude Code. Then start a new conversation and 奥德刚 comes up on its own (the first time it downloads about 100 MB, so give it a minute or two):
+Send this to Claude Code:
 
 ```
 Install this Claude Code plugin for me: https://github.com/PYCST-DDZYL/DA-plugin
@@ -36,6 +36,8 @@ claude plugin marketplace add PYCST-DDZYL/DA-plugin
 claude plugin install da-plugin@da-plugin
 (If the claude command isn't found, use the program that the CLAUDE_CODE_EXECPATH environment variable points to)
 ```
+
+Then start a new conversation and type `/DA` to call 奥德刚 up (the first time it downloads about 100 MB, so give it a minute or two). It never pops up on its own: only when you call it.
 
 ## Install (Codex)
 
@@ -54,7 +56,7 @@ When done, tell me that $DA calls it
 
 Once installed, type `$DA` and 奥德刚 shows up about a second after you send it (Codex's `/` menu holds only its own commands, so it's `$DA` here). While 奥德刚 is running, `$DA` in ChatGPT Chat or Work calls it too. When Codex waits for your approval, it knocks.
 
-To have 奥德刚 come up with every new conversation, also trust its hooks (optional; it works without): in the Codex app open DA plugin on the Plugins page and click "Trust all" under Hooks; in the CLI type `/hooks`.
+Trusting its hooks is also recommended (optional; it works without): in the Codex app open DA plugin on the Plugins page and click "Trust all" under Hooks; in the CLI type `/hooks`.
 
 ## How to use
 

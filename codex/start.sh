@@ -1,7 +1,8 @@
 #!/bin/sh
 # DA plugin, Codex (macOS, Linux): open the buddy; set it up first if needed.
-# Run by hook.sh at session start (start.sh <pid> <session> auto: just tells DA
-# this conversation is there), and by the $DA skill (no arguments: DA follows
+# Run by hook.sh at session start (start.sh <pid> <session> auto: only tells a
+# DA that is already out that this conversation is there; sets nothing up and
+# opens nothing), and by the $DA skill (no arguments: DA comes up and follows
 # this conversation from now on). Prints one line.
 CODEX_PID=${1:-0}
 SESSION=${2:-}
@@ -28,6 +29,7 @@ if [ "$CODEX_PID" = 0 ]; then
 fi
 
 if [ ! -f "$EXE" ] || [ ! -f "$CORE" ]; then
+  [ "$AUTO" = auto ] && exit 0 # not a call: no download, no DA
   LOCK="$APP/.setup-lock"
   since=$(cat "$LOCK" 2>/dev/null || echo 0)
   now=$(date +%s)000 # milliseconds, as the Claude Code side writes it
@@ -40,6 +42,6 @@ fi
 set -- "--codex-home=${CODEX_HOME:-$HOME/.codex}"
 [ "$CODEX_PID" != 0 ] && set -- "$@" "--claude-pid=$CODEX_PID"
 [ -n "$SESSION" ] && set -- "$@" "--session=$SESSION"
-[ "$AUTO" = auto ] || set -- "$@" --summon
+if [ "$AUTO" = auto ]; then set -- "$@" --if-running; else set -- "$@" --summon; fi
 nohup "$EXE" "$APP" "$@" >/dev/null 2>&1 &
 echo "DA is here: drag to move, scroll to resize, right-click for settings."
