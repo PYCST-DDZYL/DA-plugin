@@ -49,17 +49,23 @@ if (process.platform === 'linux') app.commandLine.appendSwitch('no-sandbox')
 const BASE_W = 220 // window size at scale 1; the model fills it
 const BASE_H = 250
 const MIN_SCALE = 0.5
-const SCALE_STEP = 1.1 // each ＋/－ press
-const MAX_SHARE = 0.4 // at most 40% of the screen's usable height
+const SCALE_STEP = 1.1 // the self-check's zoom step
+const MAX_SHARE = 0.3 // the figure at most 30% of its screen's height
+// The figure itself is about this much of the window's height: the rest, above
+// it, is room for hops, notes and the caption.
+const FIG = 0.73
 const DEFAULT_SHARE = 0.2 // a first start: 20% of it
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
 function displayOf(bounds) {
   return bounds ? screen.getDisplayMatching(bounds) : screen.getPrimaryDisplay()
 }
 function maxScale(bounds) {
-  const h = displayOf(bounds).workArea.height
-  return clamp((h * MAX_SHARE) / BASE_H, 0.6, 2.4)
+  const h = displayOf(bounds).bounds.height
+  return clamp((h * MAX_SHARE) / (FIG * BASE_H), 0.6, 6)
 }
+// The size the settings panel shows and takes: the figure's height, in % of its screen's height.
+const shareOf = (scale, bounds) => (FIG * BASE_H * scale * 100) / displayOf(bounds).bounds.height
+const scaleOf = (share, bounds) => (share * displayOf(bounds).bounds.height) / (FIG * BASE_H * 100)
 function defaultScale(bounds) {
   const h = displayOf(bounds).workArea.height
   return clamp((h * DEFAULT_SHARE) / BASE_H, MIN_SCALE, maxScale(bounds))
@@ -728,6 +734,29 @@ app.whenReady().then(() => {
       }
       stopTry()
       fs.appendFileSync(path.join(snapDir, 'console.txt'), `TRY stopped=${trying === null} manual=${config.manualLevel}\n`)
+      // 大小: type a number, too big then in range; and ＋ at the top.
+      await sw.webContents.executeJavaScript("stack.length=1;go('size')")
+      for (const typed of ['40', '15', 'abc']) {
+        await sw.webContents.executeJavaScript(`{const i=document.querySelector('input');i.value='${typed}';i.dispatchEvent(new Event('change'))}`)
+        await new Promise(r => setTimeout(r, 300))
+        const shown = await sw.webContents.executeJavaScript("document.querySelector('input').value")
+        fs.appendFileSync(path.join(snapDir, 'console.txt'), `SHARE typed=${typed} shown=${shown} share=${shareOf(config.scale, here()).toFixed(2)} max=${MAX_SHARE * 100}\n`)
+        fs.writeFileSync(path.join(snapDir, `settings_size_${typed}.png`), (await sw.webContents.capturePage()).toPNG())
+        if (typed === '40') {
+          // the figure at the top size: measured later against the window and screen heights logged here
+          fs.writeFileSync(path.join(snapDir, 'size_max.png'), (await win.webContents.capturePage()).toPNG())
+          fs.appendFileSync(path.join(snapDir, 'console.txt'), `SIZEMAX win=${win.getBounds().height} screen=${displayOf(win.getBounds()).bounds.height}\n`)
+        }
+      }
+      // 30% on every screen: put the buddy on each one, size it there, and log what to measure.
+      for (const [i, d] of screen.getAllDisplays().entries()) {
+        win.setBounds({ x: d.workArea.x + 100, y: d.workArea.y + 50, ...sizeFor(1) })
+        await new Promise(r => setTimeout(r, 300))
+        setScale(scaleOf(30, win.getBounds()))
+        await new Promise(r => setTimeout(r, 600))
+        fs.writeFileSync(path.join(snapDir, `size30_screen${i}.png`), (await win.webContents.capturePage()).toPNG())
+        fs.appendFileSync(path.join(snapDir, 'console.txt'), `SIZE30 screen${i} win=${win.getBounds().height} screen=${d.bounds.height} zoom=${d.scaleFactor}\n`)
+      }
       // ＋ until the cap, then check it stopped there.
       for (let i = 0; i < 30; i++) setScale(config.scale * SCALE_STEP)
       fs.appendFileSync(path.join(snapDir, 'console.txt'), `SCALE max=${maxScale().toFixed(3)} reached=${config.scale.toFixed(3)} bounds=${JSON.stringify(win.getBounds())}
@@ -982,13 +1011,14 @@ function runTry(group, only) {
   step()
 }
 
+const here = () => (live(win) ? win.getBounds() : undefined)
 function sendSettingsState() {
   if (!live(settingsWin)) return
   settingsWin.webContents.send('settings:state', {
     fx: config.fx,
-    scale: config.scale,
-    scaleMin: MIN_SCALE,
-    scaleMax: live(win) ? maxScale(win.getBounds()) : maxScale(),
+    share: Math.round(shareOf(config.scale, here())),
+    shareMin: Math.ceil(shareOf(MIN_SCALE, here()) - 1e-6),
+    shareMax: Math.floor(shareOf(maxScale(here()), here()) + 1e-6),
     tryGroups: TRY.map(g => ({ id: g.id, title: g.title, steps: g.steps.map(x => x[1]) })),
     trying: trying && { group: trying.group, only: trying.only, step: trying.order[trying.k] },
     stay: config.stay,
@@ -1041,7 +1071,14 @@ function openSettings() {
 
 ipcMain.on('menu', openSettings)
 ipcMain.on('settings:ready', sendSettingsState)
-ipcMain.on('settings:scale', (_, dir) => setScale(config.scale * (dir > 0 ? SCALE_STEP : 1 / SCALE_STEP)))
+// ＋／－: one point of the screen's height; a typed number: that many (clamped by setScale).
+ipcMain.on('settings:scale', (_, dir) => setScale(scaleOf(Math.round(shareOf(config.scale, here())) + (dir > 0 ? 1 : -1), here())))
+ipcMain.on('settings:share', (_, share) => {
+  const n = Number(share)
+  if (!Number.isFinite(n) || n <= 0) return sendSettingsState() // put the shown number back
+  setScale(scaleOf(n, here()))
+  sendSettingsState() // also when clamped to where it already was
+})
 ipcMain.on('settings:home', () => {
   if (!live(win)) return
   const here = screen.getDisplayNearestPoint(screen.getCursorScreenPoint())

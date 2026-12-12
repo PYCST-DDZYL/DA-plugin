@@ -40,6 +40,11 @@
   .stepper button:hover:not(:disabled) { background: var(--accent); }
   .stepper button:disabled { opacity: .35; cursor: default; }
   .stepper span { min-width: 44px; text-align: center; font-variant-numeric: tabular-nums; }
+  .stepper .num { display: flex; align-items: center; gap: 2px; background: rgba(0,0,0,.25); border-radius: 8px; padding: 0 8px 0 4px; height: 28px; cursor: text; }
+  .stepper .num span { min-width: 0; color: var(--dim); }
+  .stepper input { width: 30px; border: none; outline: none; background: none; color: var(--text); font: inherit; text-align: right; font-variant-numeric: tabular-nums; }
+  .stepper input::-webkit-inner-spin-button, .stepper input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  .stepper .num:focus-within { box-shadow: 0 0 0 1.5px var(--accent); }
   .btn { width: 100%; border: none; border-radius: 10px; padding: 10px; background: var(--row); color: var(--text); font: inherit; cursor: pointer; margin-bottom: 10px; }
   .btn:hover { background: var(--row-hover); }
   .btn.danger { color: #ff8a7a; }

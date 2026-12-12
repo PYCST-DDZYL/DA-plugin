@@ -1,7 +1,7 @@
 /* global settings */
 // A small settings panel laid out like a phone's: a short home page, and the
 // details one or two taps further in.
-let state = { fx: {}, scale: 1, scaleMin: 0.5, scaleMax: 1.6 }
+let state = { fx: {}, share: 20, shareMin: 10, shareMax: 25 }
 const stack = ['home']
 const page = document.getElementById('page')
 const title = document.getElementById('title')
@@ -36,8 +36,8 @@ const PAGES = {
   size: {
     title: '大小与位置',
     render: () => [
-      group([row('大小', stepper())]),
-      note('每按一次放大或缩小一点。最大不超过它所在屏幕高度的四成，换到小屏幕上会自动缩到合适的大小。'),
+      group([row('高度占屏幕', sizeBox())]),
+      note(`直接填 ${state.shareMin} 到 ${state.shareMax} 之间的数，按回车生效；也可以按 －／＋ 一点点调。最大是屏幕高度的 30%，换到小屏幕上会自动缩到合适的大小。`),
       button('回到右下角', () => settings.home()),
     ],
   },
@@ -89,16 +89,28 @@ function switchRow(label, on, onClick) {
   r.addEventListener('click', onClick)
   return r
 }
-function stepper() {
+// The size: －, the number (type one in), ＋. Shown and taken in % of the screen's height.
+function sizeBox() {
   const s = el('div', 'stepper')
   const minus = el('button', '', '－')
   const plus = el('button', '', '＋')
-  const value = el('span', '', Math.round(state.scale * 100) + '%')
-  minus.disabled = state.scale <= state.scaleMin + 1e-6
-  plus.disabled = state.scale >= state.scaleMax - 1e-6
+  const box = el('label', 'num')
+  const input = document.createElement('input')
+  input.type = 'number'
+  input.min = state.shareMin
+  input.max = state.shareMax
+  input.step = 1
+  input.value = state.share
+  input.addEventListener('change', () => settings.share(input.value))
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter') input.blur()
+  })
+  box.append(input, el('span', '', '%'))
+  minus.disabled = state.share <= state.shareMin
+  plus.disabled = state.share >= state.shareMax
   minus.addEventListener('click', () => settings.scale(-1))
   plus.addEventListener('click', () => settings.scale(1))
-  s.append(minus, value, plus)
+  s.append(minus, box, plus)
   return s
 }
 function button(label, onClick, cls = '') {
