@@ -655,8 +655,8 @@ app.whenReady().then(() => {
     win.webContents.send('pause', !win.isVisible() && !snapshotMode)
     sendFx()
     sendLevel()
-    // WOBBLE_DEMO=1: play the demo on start (for checking it by eye).
-    if (process.env.WOBBLE_DEMO) setTimeout(runDemo, 1500)
+    // WOBBLE_DEMO=busy|wait|idle: play that 试晃 group on start (for checking it by eye).
+    if (process.env.WOBBLE_DEMO) setTimeout(() => runTry(process.env.WOBBLE_DEMO, null), 1500)
   })
 
   // Self-check: WOBBLE_SNAPSHOT=<dir> saves frames at each level, then quits.
@@ -710,13 +710,24 @@ app.whenReady().then(() => {
       const sw = settingsWin
       await new Promise(r => sw.webContents.once('did-finish-load', r))
       await new Promise(r => setTimeout(r, 600))
-      const pages = [['home', ''], ['show', "go('show')"], ['size', "stack.length=1;go('size')"], ['about', "stack.length=1;go('about')"]]
+      const pages = [['home', ''], ['show', "go('show')"], ['size', "stack.length=1;go('size')"], ['about', "stack.length=1;go('about')"], ['try', "stack.length=1;go('try')"]]
       for (const [name, js] of pages) {
         if (js) await sw.webContents.executeJavaScript(js)
         await new Promise(r => setTimeout(r, 250))
         const img = await sw.webContents.capturePage()
         fs.writeFileSync(path.join(snapDir, `settings_${name}.png`), img.toPNG())
       }
+      // 试晃: one idle act alone, then a whole group; the buddy and the page while each plays.
+      for (const [group, only, at, name] of [['idle', 0, 2500, 'hum'], ['idle', 1, 3200, 'gum'], ['busy', null, 6200, 'busy']]) {
+        runTry(group, only)
+        await new Promise(r => setTimeout(r, at))
+        await sw.webContents.executeJavaScript(`page.scrollTop = ${group === 'idle' ? 1e4 : 0}`)
+        await new Promise(r => setTimeout(r, 100))
+        fs.writeFileSync(path.join(snapDir, `try_${name}.png`), (await win.webContents.capturePage()).toPNG())
+        fs.writeFileSync(path.join(snapDir, `try_${name}_page.png`), (await sw.webContents.capturePage()).toPNG())
+      }
+      stopTry()
+      fs.appendFileSync(path.join(snapDir, 'console.txt'), `TRY stopped=${trying === null} manual=${config.manualLevel}\n`)
       // ＋ until the cap, then check it stopped there.
       for (let i = 0; i < 30; i++) setScale(config.scale * SCALE_STEP)
       fs.appendFileSync(path.join(snapDir, 'console.txt'), `SCALE max=${maxScale().toFixed(3)} reached=${config.scale.toFixed(3)} bounds=${JSON.stringify(win.getBounds())}
@@ -901,45 +912,72 @@ ipcMain.on('zoom', (_, dir) => setScale(config.scale * (dir > 0 ? 1.08 : 1 / 1.0
 
 // ---- settings panel ------------------------------------------------------------
 let settingsWin = null
-let demoTimer = null
-
-// The demo walks through every state, in the order a task goes, with a caption
-// on the buddy saying which one it is. Pressing the button again stops it.
-const DEMO = [
-  [0, '闲着 · 轻轻摇', 3500],
-  [1, '思考 · 慢晃', 3500],
-  [2, '干活 · 中晃', 4000],
-  [3, '很忙 · 快晃 + 甩汗', 4000],
-  [4, '超忙 · 狂晃 + 吐舌', 5000],
-  [6, '做完了 · 庆祝', 3500],
-  [5, '等你回复 · 歪头', 4000],
-  [7, '等你点允许 · 敲玻璃', 6000],
-  [8, '还不点 · 急得直跳', 6000],
-  [9, '等太久 · 呼呼大睡', 8000],
+// 试晃: a few states, in groups, to watch without running a task: a whole
+// group in order, or one state alone. A caption on the buddy says which one it
+// is; pressing the same thing again stops it.
+// A step: [level, caption, ms, idle act to start (level 0 only)].
+const TRY = [
+  {
+    id: 'busy',
+    title: 'AI 干活时',
+    steps: [
+      [3, '很忙 · 甩汗', 5000],
+      [4, '超忙 · 吐舌头', 6000],
+    ],
+  },
+  {
+    id: 'wait',
+    title: 'AI 等你时',
+    steps: [
+      [5, '等你回复 · 歪头', 4000],
+      [7, '等你点允许 · 敲玻璃', 6000],
+      [8, '还不点 · 急得直跳', 6000],
+      [9, '等太久 · 睡着了', 8000],
+    ],
+  },
+  {
+    id: 'idle',
+    title: '闲着没事时',
+    steps: [
+      [0, '哼小曲', 6000, 'hum'],
+      [0, '吹泡泡糖', 5500, 'gum'],
+    ],
+  },
 ]
-let demoIndex = -1
-function sendDemo() {
-  const step = DEMO[demoIndex]
-  if (live(win)) win.webContents.send('demo', step ? `${step[1]}（${demoIndex + 1}/${DEMO.length}）` : '')
+let trying = null // { group, only (one step's index, or null: the whole group), order, k, timer }
+function sendTry() {
+  const g = trying && TRY.find(x => x.id === trying.group)
+  const step = g && g.steps[trying.order[trying.k]]
+  const text = !step ? '' : trying.order.length > 1 ? `${step[1]}（${trying.k + 1}/${trying.order.length}）` : step[1]
+  if (live(win)) win.webContents.send('demo', text)
   sendSettingsState()
 }
-function stopDemo() {
-  clearTimeout(demoTimer)
-  demoTimer = null
-  demoIndex = -1
+function stopTry() {
+  if (!trying) return
+  clearTimeout(trying.timer)
+  trying = null
   config.manualLevel = null
   sendLevel()
-  sendDemo()
+  sendTry()
 }
-function runDemo() {
-  if (demoIndex >= 0) return stopDemo()
+function runTry(group, only) {
+  if (!Number.isInteger(only)) only = null
+  const g = TRY.find(x => x.id === group)
+  if (!g || (only !== null && !g.steps[only])) return
+  const again = !!trying && trying.group === group && trying.only === only
+  stopTry()
+  if (again) return
+  trying = { group, only, order: only === null ? g.steps.map((_, i) => i) : [only], k: -1, timer: null }
   const step = () => {
-    demoIndex++
-    if (demoIndex >= DEMO.length) return stopDemo()
-    config.manualLevel = DEMO[demoIndex][0]
+    if (!trying) return
+    trying.k++
+    if (trying.k >= trying.order.length) return stopTry()
+    const [lv, , ms, act] = g.steps[trying.order[trying.k]]
+    config.manualLevel = lv
     sendLevel()
-    sendDemo()
-    demoTimer = setTimeout(step, DEMO[demoIndex][2])
+    if (act && live(win)) win.webContents.send('act', act)
+    sendTry()
+    trying.timer = setTimeout(step, ms)
   }
   step()
 }
@@ -951,7 +989,8 @@ function sendSettingsState() {
     scale: config.scale,
     scaleMin: MIN_SCALE,
     scaleMax: live(win) ? maxScale(win.getBounds()) : maxScale(),
-    demo: demoIndex >= 0,
+    tryGroups: TRY.map(g => ({ id: g.id, title: g.title, steps: g.steps.map(x => x[1]) })),
+    trying: trying && { group: trying.group, only: trying.only, step: trying.order[trying.k] },
     stay: config.stay,
     canFollow: process.platform === 'win32',
   })
@@ -1016,6 +1055,6 @@ ipcMain.on('settings:stay', (_, on) => {
   applyMode()
   sendSettingsState()
 })
-ipcMain.on('settings:demo', runDemo)
+ipcMain.on('settings:try', (_, group, only) => runTry(group, only))
 ipcMain.on('settings:quit', () => quit('settings'))
 ipcMain.on('settings:close', () => settingsWin && settingsWin.close())

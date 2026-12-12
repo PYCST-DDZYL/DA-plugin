@@ -15,7 +15,7 @@ const PAGES = {
         link('显示方式', 'show'),
         link('大小与位置', 'size'),
       ]),
-      button(state.demo ? '停止试晃' : '试晃一遍（10 个状态，约 50 秒）', () => settings.demo()),
+      group([link(state.trying ? '试晃（正在放）' : '试晃', 'try')]),
       group([link('找回与退出', 'about')]),
     ],
   },
@@ -39,6 +39,13 @@ const PAGES = {
       group([row('大小', stepper())]),
       note('每按一次放大或缩小一点。最大不超过它所在屏幕高度的四成，换到小屏幕上会自动缩到合适的大小。'),
       button('回到右下角', () => settings.home()),
+    ],
+  },
+  try: {
+    title: '试晃',
+    render: () => [
+      note('不用跑任务也能看。「放一遍」放整组，点某一项只放那个，再点就停。'),
+      ...(state.tryGroups || []).flatMap(g => [section(g), group(g.steps.map((label, i) => tryRow(g, i, label)))]),
     ],
   },
   about: {
@@ -98,6 +105,27 @@ function button(label, onClick, cls = '') {
   const b = el('button', 'btn ' + cls, label)
   b.addEventListener('click', onClick)
   return b
+}
+// 试晃: a group's heading with its play button, and one row per state.
+function section(g) {
+  const t = state.trying
+  const whole = !!t && t.group === g.id && t.only === null
+  const s = el('div', 'sect')
+  s.appendChild(el('span', 'label', g.title))
+  const b = el('button', 'play', whole ? '■ 停止' : '▶ 放一遍')
+  b.addEventListener('click', () => settings.tryOut(g.id, null))
+  s.appendChild(b)
+  return s
+}
+function tryRow(g, i, label) {
+  const t = state.trying
+  const on = !!t && t.group === g.id && t.step === i
+  const alone = on && t.only === i
+  const r = row(label, el('span', 'chev', alone ? '■' : on ? '●' : '▶'))
+  r.classList.add('link')
+  if (on) r.classList.add('playing')
+  r.addEventListener('click', () => settings.tryOut(g.id, i))
+  return r
 }
 function note(text) {
   return el('div', 'note', text)
