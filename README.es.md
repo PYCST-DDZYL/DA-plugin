@@ -62,7 +62,7 @@ Mover: arrastrar · Tamaño: rueda del ratón · Ajustes: clic derecho · No apa
 
 Por defecto 奥德刚 aparece en todas las apps. Para que solo aparezca con Claude Code o Codex al frente, clic derecho → «显示方式» (Display) y desactiva «在所有软件里都显示» (mostrar en todas las apps).
 
-Probado en Windows por ahora; macOS / Linux deberían funcionar, pero no se han probado en equipos reales.
+Probado en Windows y macOS; Linux debería funcionar, pero no se ha probado en un equipo real.
 
 Si algo falla: 奥德刚 anota por qué se cerró en `%USERPROFILE%\.da-plugin\da.log` (macOS / Linux: `~/.da-plugin/da.log`); adjúntalo a un issue.
 

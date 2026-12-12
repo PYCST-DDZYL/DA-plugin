@@ -62,7 +62,7 @@ macOS / Linux 是 codex/start.sh），
 
 默认奥德刚在所有软件里都显示。想让它只在 Claude Code 或 Codex 在最前面时出现，右键 →「显示方式」，关掉「在所有软件里都显示」。
 
-目前只在 Windows 上实测过；macOS / Linux 应该能用，但还没在真机上试过。
+Windows 和 macOS 上都实测过；Linux 应该能用，但还没在真机上试过。
 
 出问题时：奥德刚每次退出的原因记在 `%USERPROFILE%\.da-plugin\da.log`（macOS / Linux 是 `~/.da-plugin/da.log`），提 issue 时附上它。
 

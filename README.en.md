@@ -62,7 +62,7 @@ Move: drag · Size: scroll wheel · Settings: right-click · Not showing: `/DA` 
 
 By default 奥德刚 shows in every app. To have it show only while Claude Code or Codex is in front, right-click → Display, and turn off "Show in every app".
 
-Tested on Windows so far; macOS / Linux should work but have not been tried on real machines.
+Tested on Windows and macOS; Linux should work but has not been tried on a real machine.
 
 If something goes wrong: 奥德刚 writes why it quit to `%USERPROFILE%\.da-plugin\da.log` (macOS / Linux: `~/.da-plugin/da.log`); attach it to an issue.
 
