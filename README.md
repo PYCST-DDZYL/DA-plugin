@@ -8,6 +8,13 @@
   <a href="README.es.md"><img alt="Español" src="https://img.shields.io/badge/Espa%C3%B1ol-555?style=for-the-badge"></a>
 </p>
 
+<p align="center">
+  <img src="docs/wobble.webp" width="220" alt="AI 越忙，奥德刚晃得越猛">
+  <img src="docs/knock.webp" width="220" alt="AI 等你点允许时，它敲屏幕">
+  <img src="docs/sleep.webp" width="220" alt="等太久，它就睡着了">
+</p>
+<p align="center"><sub>AI 越忙，奥德刚晃得越猛 · AI 等你点允许时，它敲屏幕 · 等太久，它就睡着了</sub></p>
+
 ---
 
 ## 它会干嘛

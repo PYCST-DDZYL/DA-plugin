@@ -8,6 +8,13 @@
   <a href="README.es.md"><img alt="Español" src="https://img.shields.io/badge/Espa%C3%B1ol-555?style=for-the-badge"></a>
 </p>
 
+<p align="center">
+  <img src="docs/wobble.webp" width="220" alt="The busier the AI, the harder 奥德刚 wobbles">
+  <img src="docs/knock.webp" width="220" alt="It knocks when the AI waits for you">
+  <img src="docs/sleep.webp" width="220" alt="Wait too long and it falls asleep">
+</p>
+<p align="center"><sub>The busier the AI, the harder 奥德刚 wobbles · It knocks when the AI waits for you · Wait too long and it falls asleep</sub></p>
+
 ---
 
 ## What it does

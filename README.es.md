@@ -8,6 +8,13 @@
   <a href="README.es.md"><img alt="Español" src="https://img.shields.io/badge/Espa%C3%B1ol-e8743b?style=for-the-badge"></a>
 </p>
 
+<p align="center">
+  <img src="docs/wobble.webp" width="220" alt="Cuanto más trabaja la IA, más se bambolea 奥德刚">
+  <img src="docs/knock.webp" width="220" alt="Golpea la pantalla cuando la IA te espera">
+  <img src="docs/sleep.webp" width="220" alt="Si tardas demasiado, se duerme">
+</p>
+<p align="center"><sub>Cuanto más trabaja la IA, más se bambolea 奥德刚 · Golpea la pantalla cuando la IA te espera · Si tardas demasiado, se duerme</sub></p>
+
 ---
 
 ## Qué hace
