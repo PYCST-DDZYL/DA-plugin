@@ -110,6 +110,10 @@ const caption = document.getElementById('caption')
 buddy.onDemo(text => {
   caption.textContent = text
 })
+// 试晃 asks for one idle act now (it sets level 0 first).
+buddy.onAct(kind => {
+  if (IDLE.len[kind]) startIdle(kind)
+})
 
 // Effects (switched in the settings panel; main.js keeps and saves them).
 let fx = {
