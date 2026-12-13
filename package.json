@@ -1,0 +1,16 @@
+{
+  "name": "da-plugin",
+  "version": "1.2.30",
+  "description": "DA: /da brings up 奥德刚, a Live2D desktop buddy that sways harder the busier the agent is (DeepSeek Harness bundle; Claude Code and Codex use .claude-plugin and .codex-plugin)",
+  "private": true,
+  "license": "GPL-3.0-only",
+  "homepage": "https://github.com/PYCST-DDZYL/DA-plugin",
+  "repository": "github:PYCST-DDZYL/DA-plugin",
+  "exports": {
+    ".": "./dsh/index.mjs",
+    "./locale/*.json": "./dsh/locale/*.json",
+    "./icon": "./dsh/icon.svg"
+  },
+  "files": ["dsh", "app", "LICENSE", "README.md", "README.en.md", "README.es.md"],
+  "dsh": { "bundle": { "patch": "./dsh/cordis.patch.yml" } }
+}

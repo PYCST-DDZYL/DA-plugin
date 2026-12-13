@@ -1,0 +1,4 @@
+- insert:
+    - id: da-plugin
+      name: 'da-plugin'
+      config: {}

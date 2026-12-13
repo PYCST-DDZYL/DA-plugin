@@ -1,6 +1,6 @@
 <h1 align="center">DA plugin · 奥德刚</h1>
 
-<p align="center">住在桌面上的小人「奥德刚」，跟着 Claude Code 或 Codex 一起干活。</p>
+<p align="center">住在桌面上的小人「奥德刚」，跟着 Claude Code、Codex 或 DeepSeek Harness 一起干活。</p>
 
 <p align="center">
   <a href="README.md"><img alt="简体中文" src="https://img.shields.io/badge/%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-e8743b?style=for-the-badge"></a>
@@ -23,7 +23,7 @@
 - AI 等你点允许时，它敲屏幕；等久了原地弹跳，再久就睡着
 - 闲着时偶尔东张西望、眨眼、哼小曲、吹泡泡糖、打个盹
 - 点它一下，它会有反应
-- 同时开着几个对话时，它只跟着叫它出来的那个；在别的对话里叫它一次（Claude Code 输入 `/DA`，Codex 输入 `$DA`）就换过去
+- 同时开着几个对话时，它只跟着叫它出来的那个；在别的对话里叫它一次（Claude Code 输入 `/DA`，Codex 输入 `$DA`，DeepSeek Harness 输入 `/da`）就换过去
 
 ## 安装（Claude Code）
 
@@ -58,9 +58,20 @@ macOS / Linux 是 codex/start.sh），
 
 建议再信任一下它的 hooks（不信任也能正常用）：桌面版在插件页面打开 DA plugin，Hooks 一栏点「全部信任」；命令行版输入 `/hooks`。
 
+## 安装（DeepSeek Harness）
+
+在 DeepSeek Harness 桌面版里把这段话发过去：
+
+```
+帮我安装这个插件：https://github.com/PYCST-DDZYL/DA-plugin
+用 plugin_manager 的 install_bundle，target 填 github:PYCST-DDZYL/DA-plugin
+```
+
+装好后开一个新对话，输入 `/da` 叫奥德刚出来（第一次要下载约 100 MB，等一两分钟，装好会自己出来）。DeepSeek 等你批准或回答问题时，它会敲玻璃。也可以在「插件」→「添加插件」里填 `github:PYCST-DDZYL/DA-plugin` 自己装。
+
 ## 怎么用
 
-拖动：按住拖 · 大小：滚轮 · 设置：右键 · 没出来：Claude Code 输入 `/DA`，Codex 输入 `$DA`
+拖动：按住拖 · 大小：滚轮 · 设置：右键 · 没出来：Claude Code 输入 `/DA`，Codex 输入 `$DA`，DeepSeek Harness 输入 `/da`
 
 默认奥德刚在所有软件里都显示。想让它只在 Claude Code 或 Codex 在最前面时出现，右键 →「显示方式」，关掉「在所有软件里都显示」。
 
@@ -68,4 +79,4 @@ Windows 和 macOS 上都实测过；Linux 应该能用，但还没在真机上�
 
 出问题时：奥德刚每次退出的原因记在 `%USERPROFILE%\.da-plugin\da.log`（macOS / Linux 是 `~/.da-plugin/da.log`），提 issue 时附上它。
 
-卸载：Claude Code 运行 `claude plugin uninstall da-plugin@da-plugin`，Codex 运行 `codex plugin remove da-plugin@da-plugin`
+卸载：Claude Code 运行 `claude plugin uninstall da-plugin@da-plugin`，Codex 运行 `codex plugin remove da-plugin@da-plugin`，DeepSeek Harness 在「插件」里移除 da-plugin
