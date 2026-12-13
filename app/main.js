@@ -3,7 +3,7 @@ const fs = require('fs')
 const path = require('path')
 const os = require('os')
 const { spawn, execFile } = require('child_process')
-const { Activity } = require('./activity')
+const { Activity, agentOfFile } = require('./activity')
 const { Foreground, ancestors } = require('./foreground')
 
 // One buddy at a time: a second launch (/DA, or a new conversation checking
@@ -217,7 +217,8 @@ let ownerKey = null
 let ownerAgent = null // 'claude', 'codex', or null (both)
 const codexPids = new Set() // Codex processes (start.ps1 passes --codex-home with them)
 function agentOf(pid, key) {
-  if (key) return /^rollout-.*\.jsonl$/.test(path.basename(key)) ? 'codex' : 'claude'
+  if (!key && pid > 0) key = convs.get(pid)?.key
+  if (key) return agentOfFile(key)
   if (pid > 0) return codexPids.has(pid) ? 'codex' : 'claude'
   return null
 }
@@ -390,8 +391,8 @@ function claudeInFront() {
   // Only the agent DA was called from counts ('codex': the ChatGPT app's
   // Codex page; 'code': Claude's Code page or a terminal running Claude Code).
   if (fgTag === 'other') return false
-  if (fgTag === 'codex') return ownerAgent !== 'claude'
-  if (fgTag === 'code' || fgTag === '?') return ownerAgent !== 'codex'
+  if (fgTag === 'codex') return !ownerAgent || ownerAgent === 'codex'
+  if (fgTag === 'code' || fgTag === '?') return !ownerAgent || ownerAgent === 'claude'
   for (const [pid, ids] of claudePids) if (ids.has(fgPid) && (!ownerAgent || agentOf(pid) === ownerAgent)) return true
   return false
 }
@@ -592,13 +593,19 @@ function checkAsk() {
     }
     for (const f of names) {
       // another agent's prompt: not DA's to knock for (left for its own DA)
-      if (ownerAgent && (f.startsWith('.da-ask-codex-') ? 'codex' : 'claude') !== ownerAgent) continue
+      const kind = f.startsWith('.da-ask-codex-') ? 'codex' : f.startsWith('.da-ask-dsh-') ? 'dsh' : 'claude'
+      if (ownerAgent && kind !== ownerAgent) continue
       const p = path.join(d, f)
       try {
         const age = now - fs.statSync(p).mtimeMs
         const pidText = fs.readFileSync(p, 'utf8').split(' ')[1]
-        const pid = Number(pidText) // the asking Claude Code
+        const pid = Number(pidText) // the asking Claude Code (or DeepSeek Harness)
         if (age > ASK_STALE_MS || (pid > 0 && !alive(pid))) fs.unlinkSync(p)
+        // another conversation of the same agent, in its own process: not this one's
+        else if (kind !== 'codex' && ownerPid > 0 && pid > 0 && pid !== ownerPid) continue
+        // DeepSeek Harness runs all its conversations in one process: its flags
+        // name the conversation (.da-ask-dsh-<session>-<ask>)
+        else if (kind === 'dsh' && ownerKey && !f.startsWith('.da-ask-dsh-' + path.basename(ownerKey).replace(/\.jsonl$/, '').replace(/[^A-Za-z0-9_-]/g, '') + '-')) continue
         else on = Math.max(on, askLevel(age))
       } catch {}
     }

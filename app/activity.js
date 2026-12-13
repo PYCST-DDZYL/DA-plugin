@@ -90,7 +90,16 @@ const DA_CALL = /(^|[\s[(])\$(da-plugin:)?da(\]|\s|$)|^\s*\/da(\s|$)/i
 // Instructions and context Codex adds as a "user" message (AGENTS.md, the
 // environment), not something the person typed.
 // Codex writes rollout-<time>-<id>.jsonl; Claude Code <id>.jsonl
-const agentOfFile = file => (/^rollout-.*\.jsonl$/.test(path.basename(file)) ? 'codex' : 'claude')
+// Which coding agent wrote a conversation log: Codex (rollout-*.jsonl),
+// DeepSeek Harness (the log dsh/index.mjs writes under ~/.da-plugin/dsh),
+// Antigravity (~/.gemini/antigravity*/brain) or Claude Code (the rest).
+const agentOfFile = file => {
+  const f = String(file || '').replace(/\\/g, '/')
+  if (/^rollout-.*\.jsonl$/.test(path.basename(f))) return 'codex'
+  if (/\/\.da-plugin\/dsh\//.test(f)) return 'dsh'
+  if (/\/\.gemini\/antigravity[^/]*\/brain\//.test(f)) return 'agy'
+  return 'claude'
+}
 function isCodexContext(p) {
   const parts = Array.isArray(p.content) ? p.content : []
   return parts.length > 0 && parts.every(c => /^\s*(<|# AGENTS\.md)/.test((c && c.text) || ''))
@@ -177,8 +186,8 @@ class Activity extends EventEmitter {
     const { id } = this.owner
     return f === this.owner.path || f.includes('/' + id + '/') || (id.length >= 8 && path.basename(f).includes(id))
   }
-  // DA answers only to the coding agent it was called from ('claude' or
-  // 'codex'): another agent's work, questions and Allow prompts are not its.
+  // DA answers only to the coding agent it was called from ('claude',
+  // 'codex', 'dsh' or 'agy'): another agent's work, questions and Allow prompts are not its.
   setAgent(agent) {
     this.agent = agent || null
   }
@@ -640,4 +649,4 @@ class Activity extends EventEmitter {
   }
 }
 
-module.exports = { Activity, IDLE, THINK, FRENZY, WAIT, PARTY }
+module.exports = { Activity, IDLE, THINK, FRENZY, WAIT, PARTY, agentOfFile }
