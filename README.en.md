@@ -23,7 +23,7 @@
 - When the AI waits for you to allow something, 奥德刚 knocks on the screen; wait longer and it bounces, longer still and it falls asleep
 - When idle it now and then looks around, winks, hums a tune, blows bubble gum or dozes off
 - Click it and it reacts
-- With several conversations open, it follows the one it was called up from; call it once in another to switch
+- It follows only the conversation it was called from, in that app; other apps' work doesn't move it. Call it somewhere else to switch
 
 ## How to call it
 

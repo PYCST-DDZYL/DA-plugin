@@ -23,7 +23,7 @@
 - Cuando la IA espera a que permitas algo, 奥德刚 golpea la pantalla; si tardas, rebota, y si tardas más, se duerme
 - Cuando está libre, de vez en cuando mira a los lados, guiña un ojo, tararea, hace globos de chicle o se echa una siesta
 - Haz clic en él y reacciona
-- Con varias conversaciones abiertas, sigue a aquella desde la que lo llamaste; llámalo una vez en otra para cambiar
+- Solo sigue la conversación desde la que lo llamaste, en esa app; el trabajo de otras apps no lo mueve. Llámalo en otro sitio para cambiar
 
 ## Cómo llamarlo
 
