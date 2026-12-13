@@ -3,6 +3,16 @@
 # types /da (hook.ps1 tells it the command). Prints one line.
 param([string]$Session = '')
 $ErrorActionPreference = 'Stop'
+# Started from PowerShell 7 (as Antigravity and some terminals run commands),
+# Windows PowerShell inherits 7's module path and misses its own cmdlets
+# (Get-FileHash, Expand-Archive): point it back at its own modules.
+if ($PSVersionTable.PSEdition -eq 'Desktop') {
+  $env:PSModulePath = @(
+    (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'WindowsPowerShell\Modules'),
+    (Join-Path $env:ProgramFiles 'WindowsPowerShell\Modules'),
+    (Join-Path $PSHOME 'Modules')
+  ) -join ';'
+}
 # Antigravity names transcript_full.jsonl; DA reads the step log beside it.
 $Session = $Session -replace 'transcript_full\.jsonl$', 'transcript.jsonl'
 $Root = Split-Path -Parent $PSScriptRoot

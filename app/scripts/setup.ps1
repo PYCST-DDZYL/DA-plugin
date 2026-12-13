@@ -3,6 +3,16 @@
 #  2. downloads Live2D Cubism Core (Live2D's own runtime, not kept in the repo)
 # Safe to run again: it skips what is already there. Exit code 0 = ready.
 $ErrorActionPreference = 'Stop'
+# Started from PowerShell 7 (as Antigravity and some terminals run commands),
+# Windows PowerShell inherits 7's module path and misses its own cmdlets
+# (Get-FileHash, Expand-Archive): point it back at its own modules.
+if ($PSVersionTable.PSEdition -eq 'Desktop') {
+  $env:PSModulePath = @(
+    (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'WindowsPowerShell\Modules'),
+    (Join-Path $env:ProgramFiles 'WindowsPowerShell\Modules'),
+    (Join-Path $PSHOME 'Modules')
+  ) -join ';'
+}
 $ProgressPreference = 'SilentlyContinue' # the progress bar makes downloads very slow
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
