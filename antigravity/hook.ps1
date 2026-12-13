@@ -8,6 +8,8 @@ try {
   $j = $null
   try { $j = [Console]::In.ReadToEnd() | ConvertFrom-Json } catch {}
   $root = if ($env:PLUGIN_ROOT) { $env:PLUGIN_ROOT } else { Split-Path -Parent $PSScriptRoot }
+  # keep the "da" skill (/da in the / menu) in place and current
+  try { & (Join-Path $root 'antigravity\install.ps1') | Out-Null } catch {}
   $start = Join-Path $root 'antigravity\start.ps1'
   # One fixed command for every conversation, so "always allow" covers them all;
   # start.ps1 finds the conversation itself.

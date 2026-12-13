@@ -32,7 +32,7 @@
 | Claude Code | `/da` |
 | Codex | `$DA` |
 | DeepSeek Harness | `/da` |
-| Antigravity | `/da`，先按一下空格再回车（不然回车会选中弹出菜单里的别的东西）；第一次会问要不要允许，选「总是允许」以后就不问了 |
+| Antigravity | `/da`，在弹出的菜单里选 da，再回车发送；第一次会问要不要允许，选「总是允许」以后就不问了 |
 
 第一次叫要下载约 100 MB，等一两分钟。不叫它，它不会自己冒出来。
 
@@ -92,6 +92,7 @@ macOS / Linux 是 codex/start.sh），
 ```
 帮我安装这个 Antigravity 插件：https://github.com/PYCST-DDZYL/DA-plugin
 用 git clone 把它下载到 ~/.gemini/config/plugins/da-plugin（Windows 是 %USERPROFILE%\.gemini\config\plugins\da-plugin；已经有了就在里面 git pull）
+然后运行一次它里面的 antigravity/install.ps1（用 powershell -ExecutionPolicy Bypass -File 运行；macOS / Linux 是 sh antigravity/install.sh）
 ```
 
 装好后开一个新对话，输入 `/da` 叫它出来。
@@ -104,4 +105,4 @@ Windows 和 macOS 上都实测过；Linux 应该能用，但还没在真机上�
 
 出问题时：奥德刚每次退出的原因记在 `%USERPROFILE%\.da-plugin\da.log`（macOS / Linux 是 `~/.da-plugin/da.log`），提 issue 时附上它。
 
-卸载：Claude Code 运行 `claude plugin uninstall da-plugin@da-plugin`，Codex 运行 `codex plugin remove da-plugin@da-plugin`，DeepSeek Harness 在「插件」里移除 da-plugin，Antigravity 删掉 `~/.gemini/config/plugins/da-plugin` 文件夹
+卸载：Claude Code 运行 `claude plugin uninstall da-plugin@da-plugin`，Codex 运行 `codex plugin remove da-plugin@da-plugin`，DeepSeek Harness 在「插件」里移除 da-plugin，Antigravity 删掉 `~/.gemini/config/plugins/da-plugin` 和 `~/.gemini/config/skills/da` 两个文件夹

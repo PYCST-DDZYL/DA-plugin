@@ -32,7 +32,7 @@
 | Claude Code | `/da` |
 | Codex | `$DA` |
 | DeepSeek Harness | `/da` |
-| Antigravity | `/da`, then a space, then Enter (otherwise Enter picks something from the menu that pops up); the first time it asks to allow the command: pick "always allow" and it won't ask again |
+| Antigravity | `/da`, pick da in the menu that pops up, then Enter to send; the first time it asks to allow the command: pick "always allow" and it won't ask again |
 
 The first call downloads about 100 MB, so give it a minute or two. It never pops up on its own: only when you call it.
 
@@ -92,6 +92,7 @@ In Antigravity (the desktop app or the agy CLI), send this:
 ```
 Install this Antigravity plugin for me: https://github.com/PYCST-DDZYL/DA-plugin
 git clone it into ~/.gemini/config/plugins/da-plugin (on Windows %USERPROFILE%\.gemini\config\plugins\da-plugin; if it is already there, git pull inside it)
+Then run its antigravity/install.ps1 once (with powershell -ExecutionPolicy Bypass -File; macOS / Linux: sh antigravity/install.sh)
 ```
 
 Then open a new conversation and type `/da` to call it.
@@ -104,4 +105,4 @@ Tested on Windows and macOS; Linux should work but has not been tried on a real 
 
 If something goes wrong: 奥德刚 writes why it quit to `%USERPROFILE%\.da-plugin\da.log` (macOS / Linux: `~/.da-plugin/da.log`); attach it to an issue.
 
-Uninstall: `claude plugin uninstall da-plugin@da-plugin` in Claude Code, `codex plugin remove da-plugin@da-plugin` in Codex, remove da-plugin on the Plugins page in DeepSeek Harness, delete the `~/.gemini/config/plugins/da-plugin` folder for Antigravity
+Uninstall: `claude plugin uninstall da-plugin@da-plugin` in Claude Code, `codex plugin remove da-plugin@da-plugin` in Codex, remove da-plugin on the Plugins page in DeepSeek Harness, delete the `~/.gemini/config/plugins/da-plugin` and `~/.gemini/config/skills/da` folders for Antigravity
