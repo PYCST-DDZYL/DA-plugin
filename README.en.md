@@ -1,6 +1,6 @@
 <h1 align="center">DA plugin · 奥德刚</h1>
 
-<p align="center">A little buddy, 奥德刚 (Aodegang), who lives on your desktop and works along with Claude Code, Codex or DeepSeek Harness.</p>
+<p align="center">A little buddy, 奥德刚 (Aodegang), who lives on your desktop and works along with Claude Code, Codex, DeepSeek Harness or Antigravity.</p>
 
 <p align="center">
   <a href="README.md"><img alt="简体中文" src="https://img.shields.io/badge/%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-555?style=for-the-badge"></a>
@@ -23,7 +23,7 @@
 - When the AI waits for you to allow something, 奥德刚 knocks on the screen; wait longer and it bounces, longer still and it falls asleep
 - When idle it now and then looks around, winks, hums a tune, blows bubble gum or dozes off
 - Click it and it reacts
-- With several conversations open, it follows the one it was called up from; call it once in another to switch (`/DA` in Claude Code, `$DA` in Codex, `/da` in DeepSeek Harness)
+- With several conversations open, it follows the one it was called up from; call it once in another to switch (`/DA` in Claude Code, `$DA` in Codex, `/da` in DeepSeek Harness and Antigravity)
 
 ## Install (Claude Code)
 
@@ -69,9 +69,20 @@ Use plugin_manager's install_bundle with target github:PYCST-DDZYL/DA-plugin
 
 Then open a new conversation and type `/da` to call 奥德刚 (the first time it downloads about 100 MB and shows up by itself a minute or two later). When DeepSeek waits for your approval or an answer, it knocks. You can also install it yourself: Plugins → Add plugin, then enter `github:PYCST-DDZYL/DA-plugin`.
 
+## Install (Antigravity)
+
+In Antigravity (the desktop app, the agy CLI or the IDE), send this:
+
+```
+Install this Antigravity plugin for me: https://github.com/PYCST-DDZYL/DA-plugin
+git clone it into ~/.gemini/config/plugins/da-plugin (on Windows %USERPROFILE%\.gemini\config\plugins\da-plugin; if it is already there, git pull inside it)
+```
+
+Then open a new conversation and type `/da` to call 奥德刚 (the first time it downloads about 100 MB; Antigravity waits for it).
+
 ## How to use
 
-Move: drag · Size: scroll wheel · Settings: right-click · Not showing: `/DA` in Claude Code, `$DA` in Codex, `/da` in DeepSeek Harness
+Move: drag · Size: scroll wheel · Settings: right-click · Not showing: `/DA` in Claude Code, `$DA` in Codex, `/da` in DeepSeek Harness and Antigravity
 
 By default 奥德刚 shows in every app. To have it show only while Claude Code or Codex is in front, right-click → Display, and turn off "Show in every app".
 
@@ -79,4 +90,4 @@ Tested on Windows and macOS; Linux should work but has not been tried on a real 
 
 If something goes wrong: 奥德刚 writes why it quit to `%USERPROFILE%\.da-plugin\da.log` (macOS / Linux: `~/.da-plugin/da.log`); attach it to an issue.
 
-Uninstall: `claude plugin uninstall da-plugin@da-plugin` in Claude Code, `codex plugin remove da-plugin@da-plugin` in Codex, remove da-plugin on the Plugins page in DeepSeek Harness
+Uninstall: `claude plugin uninstall da-plugin@da-plugin` in Claude Code, `codex plugin remove da-plugin@da-plugin` in Codex, remove da-plugin on the Plugins page in DeepSeek Harness, delete the `~/.gemini/config/plugins/da-plugin` folder for Antigravity

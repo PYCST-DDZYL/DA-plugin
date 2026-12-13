@@ -104,7 +104,23 @@ function codexCallsDa(p) {
   })
 }
 // A call that waits for the person: a question, or a Codex escalation.
-const isAsk = p => (p.codex ? isCodexQuestion(p.name) || p.escalate : isQuestion(p.name))
+const isAsk = p => (p.agy ? p.name === 'ask_question' : p.codex ? isCodexQuestion(p.name) || p.escalate : isQuestion(p.name))
+// Antigravity (Google's agent: the app, agy and the IDE) keeps one log per
+// conversation, brain/<id>/.system_generated/logs/transcript.jsonl, a line per
+// finished step. Its other .jsonl files there (transcript_full, chunks/) repeat
+// those steps and are not read.
+const isAgyCopy = file => /(^|[\\/])(transcript_full\.jsonl$|chunks[\\/])/.test(file)
+function agyWeight(name = '') {
+  if (/^(write_file|edit_file|replace|multi_edit)/.test(name)) return 1.7
+  if (/^(run_command|invoke_subagent)/.test(name)) return 1.5
+  if (/^(read_file|list_dir|search|grep|find|view)/.test(name)) return 0.9
+  return 1.0
+}
+// What the person typed: the text inside <USER_REQUEST>
+function agyRequest(content = '') {
+  const m = /<USER_REQUEST>\s*([\s\S]*?)\s*<\/USER_REQUEST>/.exec(String(content))
+  return m ? m[1] : ''
+}
 
 // Energy thresholds for levels 2..4 (below the first is THINK).
 function levelForEnergy(e) {
@@ -226,7 +242,7 @@ class Activity extends EventEmitter {
     }
     try {
       w.watcher = fs.watch(root, { recursive: true }, (_, name) => {
-        if (name && String(name).endsWith('.jsonl')) this.readNew(path.join(root, String(name)))
+        if (name && String(name).endsWith('.jsonl') && !isAgyCopy(String(name))) this.readNew(path.join(root, String(name)))
       })
       w.watcher.on('error', again)
     } catch {
@@ -337,6 +353,7 @@ class Activity extends EventEmitter {
     } catch {
       return
     }
+    if (d && typeof d.step_index === 'number' && typeof d.type === 'string' && d.source) return this.onAgyLine(file, d)
     if (d && d.type === 'turn_context' && d.payload) {
       // Who answers Codex's approval asks this turn: the person, or nobody.
       this.session(file).autoOk = codexAutoOk(d.payload)
@@ -481,6 +498,61 @@ class Activity extends EventEmitter {
     }
   }
 
+  // An Antigravity step: USER_INPUT (a prompt), PLANNER_RESPONSE (the model's
+  // reply; with tool_calls it goes on, without them the turn is over), GENERIC
+  // (one call's result, in the order asked; RUNNING: it went on in the
+  // background), ERROR_MESSAGE (a retry).
+  onAgyLine(file, d) {
+    const s = this.session(file)
+    const t = this.now()
+    const mine = this.counts(file)
+    if (d.type === 'USER_INPUT') {
+      if (d.source !== 'USER_EXPLICIT') return
+      // /da or $DA on its own: show up now, without waiting for the model
+      const text = agyRequest(d.content).trim()
+      const call = text.length <= 16 && DA_CALL.test(text)
+      if (this.batch) {
+        this.batch.users += 1
+        if (call) this.batch.calls += 1
+      } else if (call) this.emit('summon', file)
+      if (!s.busy) s.tools = 0
+      s.busy = true
+      s.pending.clear()
+      s.last = t
+      if (mine) {
+        this.energy = Math.max(this.energy, 1.0)
+        this.emit('activity')
+      }
+      return
+    }
+    if (d.type === 'PLANNER_RESPONSE') {
+      const calls = Array.isArray(d.tool_calls) ? d.tool_calls : []
+      s.busy = true
+      s.last = t
+      if (mine) this.emit('activity')
+      calls.forEach((c, i) => {
+        const name = (c && c.name) || ''
+        s.pending.set(`${d.step_index}:${i}`, { name, at: t, agy: true })
+        s.tools += 1
+        if (name !== 'ask_question' && mine) this.energy = Math.min(10, this.energy + agyWeight(name))
+      })
+      if (!calls.length) {
+        // no call: the model has answered and the turn is over
+        s.busy = false
+        s.pending.clear()
+        if (!s.isSub && s.tools > 0 && mine) this.partyUntil = t + PARTY_MS
+        s.tools = 0
+      } else if (mine && d.thinking) this.energy = Math.min(10, this.energy + 0.12)
+      return
+    }
+    if (d.type === 'GENERIC' && s.busy) {
+      const first = s.pending.keys().next()
+      if (!first.done) s.pending.delete(first.value)
+      s.last = t
+      if (mine) this.emit('activity')
+    }
+  }
+
   tick() {
     const t = this.now()
     this.energy *= Math.pow(0.5, TICK_MS / HALF_LIFE_MS)
@@ -513,7 +585,7 @@ class Activity extends EventEmitter {
         const from = Math.min(...asks)
         waitFrom = waitFrom ? Math.min(waitFrom, from) : from
       } else busy = true
-      if (pend.some(p => (p.codex ? isCodexShell(p.name) : isShell(p.name)) && t - p.at > LONG_TOOL_MS)) longShell = true
+      if (pend.some(p => (p.agy ? p.name === 'run_command' : p.codex ? isCodexShell(p.name) : isShell(p.name)) && t - p.at > LONG_TOOL_MS)) longShell = true
     }
 
     // Codex question cards still waiting, whether or not a turn runs.

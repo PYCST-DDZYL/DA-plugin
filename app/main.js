@@ -349,8 +349,10 @@ let codexHome = '' // Codex's data folder on this computer (set at start)
 function summonFor(file) {
   if (quitting) return
   // called from Codex: from now on wait for Codex like a buddy opened there
-  // (stays when Claude Code closes), see waitsForCodex
-  if (codexHome && !codexDirs.size) codexDirs.add(codexHome)
+  // (stays when Claude Code closes), see waitsForCodex. (From Antigravity: its
+  // own start script, run on the same call, names the process to follow.)
+  const fromCodex = /^rollout-/.test(path.basename(file))
+  if (fromCodex && codexHome && !codexDirs.size) codexDirs.add(codexHome)
   let pid = -1
   for (const [p, c] of convs) if (c.key === file) pid = p
   setOwner(pid, file)
@@ -358,7 +360,7 @@ function summonFor(file) {
   bringToCursorScreen()
   updateVisibility()
   writeSummoned(file)
-  if (!claudePids.size) adoptCodex()
+  if (fromCodex && !claudePids.size) adoptCodex()
 }
 function writeSummoned(file) {
   for (const f of summonedNotes()) {
@@ -641,6 +643,14 @@ app.whenReady().then(() => {
   // codexDirs: a buddy Claude Code opened still leaves with Claude Code.)
   codexHome = process.env.CODEX_HOME || path.join(os.homedir(), '.codex')
   if (!snapshotMode && !codexDirs.has(codexHome) && fs.existsSync(path.join(codexHome, 'sessions'))) activity.addRoot(path.join(codexHome, 'sessions'))
+  // Antigravity on this computer (the app, the agy CLI, the IDE): read its
+  // conversations too, so /da there brings DA up at once.
+  if (!snapshotMode) {
+    for (const d of ['antigravity', 'antigravity-cli', 'antigravity-ide']) {
+      const brain = path.join(os.homedir(), '.gemini', d, 'brain')
+      if (fs.existsSync(brain)) activity.addRoot(brain)
+    }
+  }
   activity.setOwner(ownerKey)
   activity.setAgent(ownerAgent)
   applyMode()

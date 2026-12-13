@@ -1,0 +1,11 @@
+{
+  "da-plugin": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File antigravity/hook.ps1 || sh antigravity/hook.sh",
+        "timeout": 15
+      }
+    ]
+  }
+}
