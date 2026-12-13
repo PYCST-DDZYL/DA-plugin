@@ -10,6 +10,15 @@ case "$(uname -s)" in
   *) EXE="$APP/node_modules/electron/dist/electron" ;;
 esac
 CORE="$APP/vendor/live2dcubismcore.min.js"
+# not given: the conversation that just asked, i.e. the newest step log,
+# preferring one whose last steps run this script
+if [ -z "$SESSION" ]; then
+  LOGS=$(ls -t "$HOME"/.gemini/antigravity*/brain/*/.system_generated/logs/transcript.jsonl 2>/dev/null | head -n 4)
+  SESSION=$(printf '%s\n' "$LOGS" | while IFS= read -r f; do
+    [ -n "$f" ] && tail -c 8192 "$f" 2>/dev/null | grep -q 'antigravity/start\.sh' && { printf '%s' "$f"; break; }
+  done)
+  [ -z "$SESSION" ] && SESSION=$(printf '%s\n' "$LOGS" | head -n 1)
+fi
 
 AGY_PID=0
 p=$$

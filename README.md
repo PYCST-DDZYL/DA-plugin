@@ -1,6 +1,6 @@
 <h1 align="center">DA plugin · 奥德刚</h1>
 
-<p align="center">住在桌面上的小人「奥德刚」，跟着 Claude Code、Codex、DeepSeek Harness 或 Antigravity 一起干活。</p>
+<p align="center">住在桌面上的小人「奥德刚」，陪你的 AI 编程助手一起干活。</p>
 
 <p align="center">
   <a href="README.md"><img alt="简体中文" src="https://img.shields.io/badge/%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-e8743b?style=for-the-badge"></a>
@@ -23,7 +23,25 @@
 - AI 等你点允许时，它敲屏幕；等久了原地弹跳，再久就睡着
 - 闲着时偶尔东张西望、眨眼、哼小曲、吹泡泡糖、打个盹
 - 点它一下，它会有反应
-- 同时开着几个对话时，它只跟着叫它出来的那个；在别的对话里叫它一次（Claude Code 输入 `/DA`，Codex 输入 `$DA`，DeepSeek Harness 和 Antigravity 输入 `/da`）就换过去
+- 同时开着几个对话时，它只跟着叫它出来的那个；在别的对话里叫它一次就换过去
+
+## 怎么叫它出来
+
+| 在哪里 | 输入 |
+| --- | --- |
+| Claude Code | `/da` |
+| Codex | `$DA` |
+| DeepSeek Harness | `/da` |
+| Antigravity | `/da`，先按一下空格再回车（不然回车会选中弹出菜单里的别的东西）；第一次会问要不要允许，选「总是允许」以后就不问了 |
+
+第一次叫要下载约 100 MB，等一两分钟。不叫它，它不会自己冒出来。
+
+## 显示方式
+
+右键 →「显示方式」→「在所有软件里都显示」：
+
+- **开着**（默认）：在任何软件界面都显示
+- **关着**：只在编程智能体（Claude Code、Codex、DeepSeek Harness、Antigravity）在最前面时出现
 
 ## 安装（Claude Code）
 
@@ -37,7 +55,7 @@ claude plugin install da-plugin@da-plugin
 （找不到 claude 命令就用环境变量 CLAUDE_CODE_EXECPATH 指向的程序代替）
 ```
 
-装完开一个新对话，输入 `/DA` 叫奥德刚出来（第一次要下载约 100 MB，等一两分钟）。不叫它，它不会自己冒出来。
+装完开一个新对话，输入 `/da` 叫它出来。
 
 ## 安装（Codex）
 
@@ -54,9 +72,7 @@ macOS / Linux 是 codex/start.sh），
 全部做完后告诉我：以后输入 $DA 就能叫它
 ```
 
-装好后输入 `$DA` 就能叫它，发出去一秒左右它就出来（Codex 的 `/` 只能放它自带的命令，所以这里用 `$DA`）。奥德刚开着时，在 ChatGPT 的聊天或 Work 里输入 `$DA` 也能叫它。Codex 等你点允许时，它会敲玻璃。
-
-建议再信任一下它的 hooks（不信任也能正常用）：桌面版在插件页面打开 DA plugin，Hooks 一栏点「全部信任」；命令行版输入 `/hooks`。
+装好后输入 `$DA` 叫它出来。建议再信任一下它的 hooks（不信任也能用）：桌面版在插件页面打开 DA plugin，Hooks 一栏点「全部信任」；命令行版输入 `/hooks`。
 
 ## 安装（DeepSeek Harness）
 
@@ -67,24 +83,22 @@ macOS / Linux 是 codex/start.sh），
 用 plugin_manager 的 install_bundle，target 填 github:PYCST-DDZYL/DA-plugin
 ```
 
-装好后开一个新对话，输入 `/da` 叫奥德刚出来（第一次要下载约 100 MB，等一两分钟，装好会自己出来）。DeepSeek 等你批准或回答问题时，它会敲玻璃。也可以在「插件」→「添加插件」里填 `github:PYCST-DDZYL/DA-plugin` 自己装。
+装好后开一个新对话，输入 `/da` 叫它出来。也可以在「插件」→「添加插件」里填 `github:PYCST-DDZYL/DA-plugin` 自己装。
 
 ## 安装（Antigravity）
 
-在 Antigravity（桌面版、agy 命令行或 IDE 都行）里把这段话发过去：
+在 Antigravity（桌面版或 agy 命令行）里把这段话发过去：
 
 ```
 帮我安装这个 Antigravity 插件：https://github.com/PYCST-DDZYL/DA-plugin
 用 git clone 把它下载到 ~/.gemini/config/plugins/da-plugin（Windows 是 %USERPROFILE%\.gemini\config\plugins\da-plugin；已经有了就在里面 git pull）
 ```
 
-装好后开一个新对话，输入 `/da` 叫奥德刚出来（第一次要下载约 100 MB，Antigravity 会等它下完）。
+装好后开一个新对话，输入 `/da` 叫它出来。
 
-## 怎么用
+## 其他
 
-拖动：按住拖 · 大小：滚轮 · 设置：右键 · 没出来：Claude Code 输入 `/DA`，Codex 输入 `$DA`，DeepSeek Harness 和 Antigravity 输入 `/da`
-
-默认奥德刚在所有软件里都显示。想让它只在 Claude Code 或 Codex 在最前面时出现，右键 →「显示方式」，关掉「在所有软件里都显示」。
+拖动：按住拖 · 大小：滚轮 · 设置：右键 · 找不到它：再叫一次，它会跳到鼠标所在的屏幕
 
 Windows 和 macOS 上都实测过；Linux 应该能用，但还没在真机上试过。
 

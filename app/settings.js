@@ -25,12 +25,12 @@ const PAGES = {
       group([switchRow('在所有软件里都显示', state.stay, () => settings.setStay(!state.stay))]),
       note(
         state.stay
-          ? '开着：DA 在任何软件、任何页面都显示，包括 ChatGPT 的聊天和 Work、浏览器等；关掉 Claude Code 和 Codex 后也还在。要它走，点「找回与退出」里的「退出 DA」。'
+          ? '开着：在任何软件界面都显示。要它走，点「找回与退出」里的「退出 DA」。'
           : state.canFollow
-            ? '关着：只在编程助手在最前面时出现，也就是 Claude Code（Claude 桌面版的 Code 页或终端）和 Codex（ChatGPT 应用的 Codex 页）。切到聊天、Cowork、Work 或别的软件，它就藏起来，但还在后台等你叫它。'
-            : '关着：Claude Code 和 Codex 都关掉后它就离开。（这个系统上没法判断哪个窗口在最前面，所以它们开着时 DA 会一直显示。）',
+            ? '关着：只在编程智能体（Claude Code、Codex、DeepSeek Harness、Antigravity）在最前面时出现，切到别的软件就藏起来。'
+            : '关着：编程智能体都关掉后它就离开。（这个系统上没法判断哪个窗口在最前面，所以它们开着时 DA 会一直显示。）',
       ),
-      note('不管哪种，在 Claude Code 里输入 /DA、在 Codex 里输入 $DA，都能把它叫到鼠标所在的屏幕。'),
+      note('叫它：Claude Code、DeepSeek Harness、Antigravity 输入 /da，Codex 输入 $DA。它会跳到鼠标所在的屏幕。'),
     ],
   },
   size: {
@@ -51,10 +51,10 @@ const PAGES = {
   about: {
     title: '找回与退出',
     render: () => [
-      note('开 Claude Code 对话时 DA 会自动出来。要不要它在所有软件里都显示，在「显示方式」里设置。'),
-      note('找不到它？在 Claude Code 里输入 /DA，它会跳到鼠标所在那块屏幕的右下角。'),
+      note('DA 只在你叫它时出来：Claude Code、DeepSeek Harness、Antigravity 输入 /da，Codex 输入 $DA。'),
+      note('找不到它？再叫一次，它会跳到鼠标所在那块屏幕的右下角。'),
       button('退出 DA', () => settings.quit(), 'danger'),
-      note('退出后，下次开 Claude Code 对话会自动回来。'),
+      note('退出后，下次叫它才会回来。'),
     ],
   },
 }

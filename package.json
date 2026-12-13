@@ -1,6 +1,6 @@
 {
   "name": "da-plugin",
-  "version": "1.2.32",
+  "version": "1.2.33",
   "description": "DA: /da brings up 奥德刚, a Live2D desktop buddy that sways harder the busier the agent is (DeepSeek Harness bundle; Claude Code and Codex use .claude-plugin and .codex-plugin)",
   "private": true,
   "license": "GPL-3.0-only",

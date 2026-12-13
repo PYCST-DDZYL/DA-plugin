@@ -1,6 +1,6 @@
 <h1 align="center">DA plugin · 奥德刚</h1>
 
-<p align="center">Un pequeño personaje, «奥德刚» (Aodegang), que vive en tu escritorio y trabaja junto a Claude Code, Codex, DeepSeek Harness o Antigravity.</p>
+<p align="center">Un pequeño personaje, «奥德刚» (Aodegang), que vive en tu escritorio y trabaja junto a tu agente de programación con IA.</p>
 
 <p align="center">
   <a href="README.md"><img alt="简体中文" src="https://img.shields.io/badge/%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-555?style=for-the-badge"></a>
@@ -23,7 +23,25 @@
 - Cuando la IA espera a que permitas algo, 奥德刚 golpea la pantalla; si tardas, rebota, y si tardas más, se duerme
 - Cuando está libre, de vez en cuando mira a los lados, guiña un ojo, tararea, hace globos de chicle o se echa una siesta
 - Haz clic en él y reacciona
-- Con varias conversaciones abiertas, sigue a aquella desde la que lo llamaste; llámalo una vez en otra para cambiar (`/DA` en Claude Code, `$DA` en Codex, `/da` en DeepSeek Harness y Antigravity)
+- Con varias conversaciones abiertas, sigue a aquella desde la que lo llamaste; llámalo una vez en otra para cambiar
+
+## Cómo llamarlo
+
+| Dónde | Escribe |
+| --- | --- |
+| Claude Code | `/da` |
+| Codex | `$DA` |
+| DeepSeek Harness | `/da` |
+| Antigravity | `/da`, luego un espacio y Enter (si no, Enter elige algo del menú que aparece); la primera vez pide permiso para el comando: elige «always allow» y no vuelve a preguntar |
+
+La primera llamada descarga unos 100 MB: espera un minuto o dos. Nunca aparece por su cuenta: solo cuando lo llamas.
+
+## Visualización
+
+Clic derecho → «显示方式» (Display) → «在所有软件里都显示» (mostrar en todas las apps):
+
+- **Activado** (por defecto): aparece sobre cualquier app
+- **Desactivado**: solo aparece con un agente de programación (Claude Code, Codex, DeepSeek Harness, Antigravity) al frente
 
 ## Instalación (Claude Code)
 
@@ -37,7 +55,7 @@ claude plugin install da-plugin@da-plugin
 (Si no encuentras el comando claude, usa el programa al que apunta la variable de entorno CLAUDE_CODE_EXECPATH)
 ```
 
-Luego abre una conversación nueva y escribe `/DA` para llamar a 奥德刚 (la primera vez descarga unos 100 MB: espera un minuto o dos). Nunca aparece por su cuenta: solo cuando lo llamas.
+Luego abre una conversación nueva y escribe `/da` para llamarlo.
 
 ## Instalación (Codex)
 
@@ -54,9 +72,7 @@ del sandbox: descarga lo que 奥德刚 necesita (unos 100 MB) y hace aparecer a 
 Al terminar, dime que $DA lo llama
 ```
 
-Una vez instalado, escribe `$DA` y 奥德刚 aparece un segundo después de enviarlo (el menú `/` de Codex solo admite sus propios comandos, así que aquí es `$DA`). Con 奥德刚 en marcha, `$DA` en Chat o Work de ChatGPT también lo llama. Cuando Codex espera tu aprobación, llama al cristal.
-
-También se recomienda confiar en sus hooks (opcional; funciona sin ello): en la app de Codex abre DA plugin en la página Plugins y pulsa «Trust all» en Hooks; en la CLI escribe `/hooks`.
+Una vez instalado, escribe `$DA` para llamarlo. También se recomienda confiar en sus hooks (opcional; funciona sin ello): en la app de Codex abre DA plugin en la página Plugins y pulsa «Trust all» en Hooks; en la CLI escribe `/hooks`.
 
 ## Instalación (DeepSeek Harness)
 
@@ -67,24 +83,22 @@ Instálame este plugin: https://github.com/PYCST-DDZYL/DA-plugin
 Usa install_bundle de plugin_manager con target github:PYCST-DDZYL/DA-plugin
 ```
 
-Después abre una conversación nueva y escribe `/da` para llamar a 奥德刚 (la primera vez descarga unos 100 MB y aparece solo en un minuto o dos). Cuando DeepSeek espera tu aprobación o una respuesta, llama al cristal. También puedes instalarlo tú: Plugins → Add plugin, e introduce `github:PYCST-DDZYL/DA-plugin`.
+Después abre una conversación nueva y escribe `/da` para llamarlo. También puedes instalarlo tú: Plugins → Add plugin, e introduce `github:PYCST-DDZYL/DA-plugin`.
 
 ## Instalación (Antigravity)
 
-En Antigravity (la app de escritorio, la CLI agy o el IDE), envía esto:
+En Antigravity (la app de escritorio o la CLI agy), envía esto:
 
 ```
 Instálame este plugin de Antigravity: https://github.com/PYCST-DDZYL/DA-plugin
 Clónalo con git en ~/.gemini/config/plugins/da-plugin (en Windows %USERPROFILE%\.gemini\config\plugins\da-plugin; si ya está, haz git pull dentro)
 ```
 
-Después abre una conversación nueva y escribe `/da` para llamar a 奥德刚 (la primera vez descarga unos 100 MB; Antigravity espera a que termine).
+Después abre una conversación nueva y escribe `/da` para llamarlo.
 
-## Cómo se usa
+## Más
 
-Mover: arrastrar · Tamaño: rueda del ratón · Ajustes: clic derecho · No aparece: `/DA` en Claude Code, `$DA` en Codex, `/da` en DeepSeek Harness y Antigravity
-
-Por defecto 奥德刚 aparece en todas las apps. Para que solo aparezca con Claude Code o Codex al frente, clic derecho → «显示方式» (Display) y desactiva «在所有软件里都显示» (mostrar en todas las apps).
+Mover: arrastrar · Tamaño: rueda del ratón · Ajustes: clic derecho · No lo encuentras: llámalo otra vez y salta a la pantalla donde está el ratón
 
 Probado en Windows y macOS; Linux debería funcionar, pero no se ha probado en un equipo real.
 

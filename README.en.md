@@ -1,6 +1,6 @@
 <h1 align="center">DA plugin · 奥德刚</h1>
 
-<p align="center">A little buddy, 奥德刚 (Aodegang), who lives on your desktop and works along with Claude Code, Codex, DeepSeek Harness or Antigravity.</p>
+<p align="center">A little buddy, 奥德刚 (Aodegang), who lives on your desktop and works along with your AI coding agent.</p>
 
 <p align="center">
   <a href="README.md"><img alt="简体中文" src="https://img.shields.io/badge/%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-555?style=for-the-badge"></a>
@@ -23,7 +23,25 @@
 - When the AI waits for you to allow something, 奥德刚 knocks on the screen; wait longer and it bounces, longer still and it falls asleep
 - When idle it now and then looks around, winks, hums a tune, blows bubble gum or dozes off
 - Click it and it reacts
-- With several conversations open, it follows the one it was called up from; call it once in another to switch (`/DA` in Claude Code, `$DA` in Codex, `/da` in DeepSeek Harness and Antigravity)
+- With several conversations open, it follows the one it was called up from; call it once in another to switch
+
+## How to call it
+
+| Where | Type |
+| --- | --- |
+| Claude Code | `/da` |
+| Codex | `$DA` |
+| DeepSeek Harness | `/da` |
+| Antigravity | `/da`, then a space, then Enter (otherwise Enter picks something from the menu that pops up); the first time it asks to allow the command: pick "always allow" and it won't ask again |
+
+The first call downloads about 100 MB, so give it a minute or two. It never pops up on its own: only when you call it.
+
+## Display
+
+Right-click → 显示方式 (Display) → 在所有软件里都显示 (show in every app):
+
+- **On** (default): shows over every app
+- **Off**: shows only while a coding agent (Claude Code, Codex, DeepSeek Harness, Antigravity) is in front
 
 ## Install (Claude Code)
 
@@ -37,7 +55,7 @@ claude plugin install da-plugin@da-plugin
 (If the claude command isn't found, use the program that the CLAUDE_CODE_EXECPATH environment variable points to)
 ```
 
-Then start a new conversation and type `/DA` to call 奥德刚 up (the first time it downloads about 100 MB, so give it a minute or two). It never pops up on its own: only when you call it.
+Then start a new conversation and type `/da` to call it.
 
 ## Install (Codex)
 
@@ -54,9 +72,7 @@ the sandbox: it downloads what 奥德刚 needs (about 100 MB) and brings 奥德�
 When done, tell me that $DA calls it
 ```
 
-Once installed, type `$DA` and 奥德刚 shows up about a second after you send it (Codex's `/` menu holds only its own commands, so it's `$DA` here). While 奥德刚 is running, `$DA` in ChatGPT Chat or Work calls it too. When Codex waits for your approval, it knocks.
-
-Trusting its hooks is also recommended (optional; it works without): in the Codex app open DA plugin on the Plugins page and click "Trust all" under Hooks; in the CLI type `/hooks`.
+Once installed, type `$DA` to call it. Trusting its hooks is also recommended (optional; it works without): in the Codex app open DA plugin on the Plugins page and click "Trust all" under Hooks; in the CLI type `/hooks`.
 
 ## Install (DeepSeek Harness)
 
@@ -67,24 +83,22 @@ Install this plugin for me: https://github.com/PYCST-DDZYL/DA-plugin
 Use plugin_manager's install_bundle with target github:PYCST-DDZYL/DA-plugin
 ```
 
-Then open a new conversation and type `/da` to call 奥德刚 (the first time it downloads about 100 MB and shows up by itself a minute or two later). When DeepSeek waits for your approval or an answer, it knocks. You can also install it yourself: Plugins → Add plugin, then enter `github:PYCST-DDZYL/DA-plugin`.
+Then open a new conversation and type `/da` to call it. You can also install it yourself: Plugins → Add plugin, then enter `github:PYCST-DDZYL/DA-plugin`.
 
 ## Install (Antigravity)
 
-In Antigravity (the desktop app, the agy CLI or the IDE), send this:
+In Antigravity (the desktop app or the agy CLI), send this:
 
 ```
 Install this Antigravity plugin for me: https://github.com/PYCST-DDZYL/DA-plugin
 git clone it into ~/.gemini/config/plugins/da-plugin (on Windows %USERPROFILE%\.gemini\config\plugins\da-plugin; if it is already there, git pull inside it)
 ```
 
-Then open a new conversation and type `/da` to call 奥德刚 (the first time it downloads about 100 MB; Antigravity waits for it).
+Then open a new conversation and type `/da` to call it.
 
-## How to use
+## More
 
-Move: drag · Size: scroll wheel · Settings: right-click · Not showing: `/DA` in Claude Code, `$DA` in Codex, `/da` in DeepSeek Harness and Antigravity
-
-By default 奥德刚 shows in every app. To have it show only while Claude Code or Codex is in front, right-click → Display, and turn off "Show in every app".
+Move: drag · Size: scroll wheel · Settings: right-click · Can't find it: call it again and it jumps to the screen your mouse is on
 
 Tested on Windows and macOS; Linux should work but has not been tried on a real machine.
 

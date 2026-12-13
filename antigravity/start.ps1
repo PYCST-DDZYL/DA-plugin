@@ -15,6 +15,21 @@ if ($PSVersionTable.PSEdition -eq 'Desktop') {
 }
 # Antigravity names transcript_full.jsonl; DA reads the step log beside it.
 $Session = $Session -replace 'transcript_full\.jsonl$', 'transcript.jsonl'
+# Not given: the conversation that just asked for this, i.e. the newest step
+# log, preferring one whose last steps run this script.
+if (-not $Session) {
+  $logs = foreach ($d in 'antigravity', 'antigravity-cli', 'antigravity-ide') {
+    $b = Join-Path $env:USERPROFILE ".gemini\$d\brain"
+    if (Test-Path $b) { Get-ChildItem $b -Directory | ForEach-Object { Get-Item (Join-Path $_.FullName '.system_generated\logs\transcript.jsonl') -ErrorAction SilentlyContinue } }
+  }
+  $logs = @($logs | Where-Object { $_ } | Sort-Object LastWriteTime -Descending | Select-Object -First 4)
+  $pick = $logs | Where-Object {
+    $fs = [IO.File]::Open($_.FullName, 'Open', 'Read', 'ReadWrite')
+    try { $n = [Math]::Min(8192, $fs.Length); $fs.Seek(-$n, 'End') | Out-Null; $buf = New-Object byte[] $n; $fs.Read($buf, 0, $n) | Out-Null; [Text.Encoding]::UTF8.GetString($buf) -match 'antigravity[\\/]+start\.ps1' } finally { $fs.Close() }
+  } | Select-Object -First 1
+  if (-not $pick) { $pick = $logs | Select-Object -First 1 }
+  if ($pick) { $Session = $pick.FullName }
+}
 $Root = Split-Path -Parent $PSScriptRoot
 $App = Join-Path $Root 'app'
 $Exe = Join-Path $App 'node_modules\electron\dist\electron.exe'
