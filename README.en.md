@@ -104,5 +104,3 @@ Move: drag · Size: scroll wheel · Settings: right-click · Can't find it: call
 Tested on Windows and macOS; Linux should work but has not been tried on a real machine.
 
 If something goes wrong: 奥德刚 writes why it quit to `%USERPROFILE%\.da-plugin\da.log` (macOS / Linux: `~/.da-plugin/da.log`); attach it to an issue.
-
-Uninstall: `claude plugin uninstall da-plugin@da-plugin` in Claude Code, `codex plugin remove da-plugin@da-plugin` in Codex, remove da-plugin on the Plugins page in DeepSeek Harness, delete the `~/.gemini/config/plugins/da-plugin` and `~/.gemini/config/skills/da` folders for Antigravity

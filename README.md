@@ -104,5 +104,3 @@ macOS / Linux 是 codex/start.sh），
 Windows 和 macOS 上都实测过；Linux 应该能用，但还没在真机上试过。
 
 出问题时：奥德刚每次退出的原因记在 `%USERPROFILE%\.da-plugin\da.log`（macOS / Linux 是 `~/.da-plugin/da.log`），提 issue 时附上它。
-
-卸载：Claude Code 运行 `claude plugin uninstall da-plugin@da-plugin`，Codex 运行 `codex plugin remove da-plugin@da-plugin`，DeepSeek Harness 在「插件」里移除 da-plugin，Antigravity 删掉 `~/.gemini/config/plugins/da-plugin` 和 `~/.gemini/config/skills/da` 两个文件夹

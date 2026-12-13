@@ -104,5 +104,3 @@ Mover: arrastrar · Tamaño: rueda del ratón · Ajustes: clic derecho · No lo 
 Probado en Windows y macOS; Linux debería funcionar, pero no se ha probado en un equipo real.
 
 Si algo falla: 奥德刚 anota por qué se cerró en `%USERPROFILE%\.da-plugin\da.log` (macOS / Linux: `~/.da-plugin/da.log`); adjúntalo a un issue.
-
-Desinstalar: `claude plugin uninstall da-plugin@da-plugin` en Claude Code, `codex plugin remove da-plugin@da-plugin` en Codex, quita da-plugin en la página Plugins de DeepSeek Harness, borra las carpetas `~/.gemini/config/plugins/da-plugin` y `~/.gemini/config/skills/da` para Antigravity
