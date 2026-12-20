@@ -51,6 +51,16 @@ if (process.argv.includes('--if-running')) {
 // Linux: many distributions block Chromium's sandbox helper; the buddy only
 // ever loads its own local files, so run without it rather than not at all.
 if (process.platform === 'linux') app.commandLine.appendSwitch('no-sandbox')
+// Linux: 'no-sandbox' above does not reach the pages, which Electron still
+// runs in Chromium's seccomp sandbox (--enable-sandbox). There the page could
+// not create shared memory (platform_shared_memory_region_posix.cc: "Creating
+// shared memory ... failed: No such process", thousands a minute), so WebGL
+// never started ("WebGL unsupported": nothing drawn) and every few seconds the
+// page died on a FATAL ("page gone crashed" in da.log) and was reloaded. Seen
+// on Arch, kernel 7.3, glibc 2.44, Wayland, NVIDIA, Electron 33. The pages only
+// load the buddy's own files (no remote content, contextIsolation on,
+// nodeIntegration off), so on Linux they run unsandboxed like the rest.
+const PAGE_SANDBOX = process.platform !== 'linux'
 
 // ---- size: follows the screen the buddy is on -------------------------------
 const BASE_W = 220 // window size at scale 1; the model fills it
@@ -526,6 +536,7 @@ function createWindow() {
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
+      sandbox: PAGE_SANDBOX,
       nodeIntegration: false,
       backgroundThrottling: false,
     },
@@ -1089,6 +1100,7 @@ function openSettings() {
     webPreferences: {
       preload: path.join(__dirname, 'preload-settings.js'),
       contextIsolation: true,
+      sandbox: PAGE_SANDBOX,
       nodeIntegration: false,
     },
   })
