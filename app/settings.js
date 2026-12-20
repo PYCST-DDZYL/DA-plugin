@@ -13,6 +13,7 @@ const PAGES = {
     render: () => [
       group([
         link('显示方式', 'show'),
+        link('跟着哪些对话动', 'follow'),
         link('大小与位置', 'size'),
       ]),
       group([link(state.trying ? '试晃（正在放）' : '试晃', 'try')]),
@@ -31,6 +32,13 @@ const PAGES = {
             : '关着：编程智能体都关掉后它就离开。（这个系统上没法判断哪个窗口在最前面，所以它们开着时 DA 会一直显示。）',
       ),
       note('叫它：Claude Code、DeepSeek Harness、Antigravity 输入 /da，Codex 输入 $DA。它会跳到鼠标所在的屏幕。'),
+    ],
+  },
+  follow: {
+    title: '跟着哪些对话动',
+    render: () => [
+      group(FOLLOW.map(([mode, label]) => pickRow(label, state.follow === mode, () => settings.setFollow(mode)))),
+      note(FOLLOW_NOTE[state.follow] || FOLLOW_NOTE.one),
     ],
   },
   size: {
@@ -57,6 +65,17 @@ const PAGES = {
       note('退出后，下次叫它才会回来。'),
     ],
   },
+}
+
+const FOLLOW = [
+  ['one', '只跟叫它的那个对话'],
+  ['agent', '同一个软件里的所有对话'],
+  ['all', '所有软件的对话一起算'],
+]
+const FOLLOW_NOTE = {
+  one: '在哪个对话里叫它，它就只跟那个对话：那里干活它晃，那里等你点允许它敲玻璃。别的对话不管。',
+  agent: '同一个软件里开着几个对话时，哪个在干活它都晃，哪个等你点允许它都敲玻璃。忙的程度加在一起算。',
+  all: 'Claude Code、Codex、DeepSeek Harness、Antigravity 的对话全算上，哪个在忙它都晃，哪个在等你它都敲玻璃。',
 }
 
 // ---- building blocks ----------------------------------------------------------
@@ -112,6 +131,14 @@ function sizeBox() {
   plus.addEventListener('click', () => settings.scale(1))
   s.append(minus, box, plus)
   return s
+}
+// One of several choices: a tick on the chosen one.
+function pickRow(label, on, onClick) {
+  const r = row(label, el('span', 'chev', on ? '✓' : ''))
+  r.classList.add('link')
+  if (on) r.classList.add('playing')
+  r.addEventListener('click', onClick)
+  return r
 }
 function button(label, onClick, cls = '') {
   const b = el('button', 'btn ' + cls, label)

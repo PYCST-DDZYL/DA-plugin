@@ -162,6 +162,7 @@ class Activity extends EventEmitter {
     this.mode = -1
     this.owner = null // { id, path } of the conversation followed, or null: all
     this.ownerSeen = false
+    this.follow = 'one'
   }
 
   // Follow one conversation: key is its transcript's path, or its session id
@@ -191,8 +192,15 @@ class Activity extends EventEmitter {
   setAgent(agent) {
     this.agent = agent || null
   }
+  // How wide DA looks (the 跟随范围 setting): 'one' the conversation it was
+  // called from (the default), 'agent' every conversation of that agent,
+  // 'all' every conversation of every agent, added together.
+  setFollow(mode) {
+    this.follow = mode === 'agent' || mode === 'all' ? mode : 'one'
+  }
   counts(file) {
-    if (this.owner && this.ownerSeen) return this.isOwner(file)
+    if (this.follow === 'all') return true
+    if (this.follow !== 'agent' && this.owner && this.ownerSeen) return this.isOwner(file)
     return !this.agent || agentOfFile(file) === this.agent
   }
 

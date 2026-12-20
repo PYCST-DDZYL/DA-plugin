@@ -24,6 +24,7 @@
 - 闲着时偶尔东张西望、眨眼、哼小曲、吹泡泡糖、打个盹
 - 点它一下，它会有反应
 - 在哪个软件里叫它，它就只跟哪个软件的那个对话，别的软件干活它不动；想换就在别处再叫它一次
+- 同时开好几个对话？右键 →「跟着哪些对话动」，可以改成同一个软件的所有对话一起算，或者所有软件一起算
 
 ## 怎么叫它出来
 
@@ -96,6 +97,15 @@ macOS / Linux 是 codex/start.sh），
 ```
 
 装好后开一个新对话，输入 `/da` 叫它出来。
+
+## 更新到最新版
+
+装过的人把对应的这段发给你的智能体就行，更新完重新叫一次 DA：
+
+- Claude Code：`claude plugin marketplace update da-plugin`，再 `claude plugin update da-plugin@da-plugin`，然后开一个新对话
+- Codex：`codex plugin marketplace upgrade`，再 `codex plugin add da-plugin@da-plugin`
+- DeepSeek Harness：照上面的安装再装一次（install_bundle，target 填 `github:PYCST-DDZYL/DA-plugin`）
+- Antigravity：在 `~/.gemini/config/plugins/da-plugin` 里 `git pull`，再运行一次 `antigravity/install.ps1`（macOS / Linux 是 `sh antigravity/install.sh`）
 
 ## 其他
 

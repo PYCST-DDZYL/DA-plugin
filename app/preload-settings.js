@@ -10,4 +10,5 @@ contextBridge.exposeInMainWorld('settings', {
   quit: () => ipcRenderer.send('settings:quit'),
   close: () => ipcRenderer.send('settings:close'),
   setStay: on => ipcRenderer.send('settings:stay', on),
+  setFollow: mode => ipcRenderer.send('settings:follow', mode),
 })

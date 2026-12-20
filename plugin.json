@@ -2,7 +2,7 @@
   "name": "da-plugin",
   "displayName": "DA",
   "description": "Type /da to bring up 奥德刚, a Live2D desktop buddy that sways harder the busier the agent is. It never comes up uncalled.",
-  "version": "1.2.35",
+  "version": "1.2.36",
   "logo": "dsh/icon.svg",
   "author": { "name": "PYCST-DDZYL", "url": "https://github.com/PYCST-DDZYL" },
   "homepage": "https://github.com/PYCST-DDZYL/DA-plugin",

@@ -228,6 +228,34 @@ test('owner: another conversation working moves nothing; the owner does', () => 
   assert(h.mode() >= 1, 'A is followed')
 })
 
+test('跟随范围: by default only the owner counts; "agent" adds its other conversations; "all" adds every agent', () => {
+  const h = harness()
+  const A = 'C:/x/projects/p/aaaaaaaa-1111.jsonl'
+  const B = 'C:/x/projects/p/bbbbbbbb-2222.jsonl'
+  const codex = 'C:/c/sessions/2026/01/01/rollout-2026-01-01T00-00-00-abc.jsonl'
+  h.prompt(A)
+  h.end(A)
+  h.run(3000)
+  h.a.setOwner(A)
+  h.a.setAgent('claude')
+  assert.strictEqual(h.a.follow, 'one', 'off by default')
+  assert.ok(h.a.counts(A) && !h.a.counts(B) && !h.a.counts(codex))
+  h.prompt(B)
+  h.call('Bash', B)
+  h.run(1000)
+  assert.strictEqual(h.mode(), 0, 'default: B moves nothing')
+  h.a.setFollow('agent')
+  assert.ok(h.a.counts(A) && h.a.counts(B) && !h.a.counts(codex))
+  h.call('Bash', B)
+  h.run(1000)
+  assert(h.mode() >= 1, '"agent": B moves it')
+  h.a.setFollow('all')
+  assert.ok(h.a.counts(A) && h.a.counts(B) && h.a.counts(codex))
+  h.a.setFollow('nonsense')
+  assert.strictEqual(h.a.follow, 'one', 'anything else is the default')
+  assert.ok(!h.a.counts(B))
+})
+
 test('owner: its subagents count; until it is seen, everyone counts', () => {
   const h = harness()
   const A = 'C:/x/projects/p/aaaaaaaa-1111.jsonl'

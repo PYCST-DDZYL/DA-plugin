@@ -111,6 +111,10 @@ config.x = num(config.x)
 config.y = num(config.y)
 if (config.x == null || config.y == null) config.x = config.y = null
 config.stay = config.stay !== false
+// 跟随范围: 'one' only the conversation DA was called from, 'agent' all of that
+// agent's conversations, 'all' every agent's, added together.
+const FOLLOW = ['one', 'agent', 'all']
+if (!FOLLOW.includes(config.follow)) config.follow = 'one'
 config.manualLevel = null // a fixed level never outlives a restart
 let saveTimer = null
 function saveConfig() {
@@ -401,9 +405,11 @@ function claudeInFront() {
   // Only the agent DA was called from counts ('codex': the ChatGPT app's
   // Codex page; 'code': Claude's Code page or a terminal running Claude Code).
   if (fgTag === 'other') return false
-  if (fgTag === 'codex') return !ownerAgent || ownerAgent === 'codex'
-  if (fgTag === 'code' || fgTag === '?') return !ownerAgent || ownerAgent === 'claude'
-  for (const [pid, ids] of claudePids) if (ids.has(fgPid) && (!ownerAgent || agentOf(pid) === ownerAgent)) return true
+  // (跟随范围 'all': every agent counts)
+  const ours = agent => config.follow === 'all' || !ownerAgent || agent === ownerAgent
+  if (fgTag === 'codex') return ours('codex')
+  if (fgTag === 'code' || fgTag === '?') return ours('claude')
+  for (const [pid, ids] of claudePids) if (ids.has(fgPid) && ours(agentOf(pid))) return true
   return false
 }
 
@@ -605,7 +611,8 @@ function checkAsk() {
     for (const f of names) {
       // another agent's prompt: not DA's to knock for (left for its own DA)
       const kind = f.startsWith('.da-ask-codex-') ? 'codex' : f.startsWith('.da-ask-dsh-') ? 'dsh' : 'claude'
-      if (ownerAgent && kind !== ownerAgent) continue
+      if (ownerAgent && kind !== ownerAgent && config.follow !== 'all') continue
+      const onlyOne = config.follow === 'one' // 跟随范围: otherwise any conversation's Allow knocks
       const p = path.join(d, f)
       try {
         const age = now - fs.statSync(p).mtimeMs
@@ -613,10 +620,10 @@ function checkAsk() {
         const pid = Number(pidText) // the asking Claude Code (or DeepSeek Harness)
         if (age > ASK_STALE_MS || (pid > 0 && !alive(pid))) fs.unlinkSync(p)
         // another conversation of the same agent, in its own process: not this one's
-        else if (kind !== 'codex' && ownerPid > 0 && pid > 0 && pid !== ownerPid) continue
+        else if (onlyOne && kind !== 'codex' && ownerPid > 0 && pid > 0 && pid !== ownerPid) continue
         // DeepSeek Harness runs all its conversations in one process: its flags
         // name the conversation (.da-ask-dsh-<session>-<ask>)
-        else if (kind === 'dsh' && ownerKey && !f.startsWith('.da-ask-dsh-' + path.basename(ownerKey).replace(/\.jsonl$/, '').replace(/[^A-Za-z0-9_-]/g, '') + '-')) continue
+        else if (onlyOne && kind === 'dsh' && ownerKey && !f.startsWith('.da-ask-dsh-' + path.basename(ownerKey).replace(/\.jsonl$/, '').replace(/[^A-Za-z0-9_-]/g, '') + '-')) continue
         else on = Math.max(on, askLevel(age))
       } catch {}
     }
@@ -671,6 +678,7 @@ app.whenReady().then(() => {
   }
   activity.setOwner(ownerKey)
   activity.setAgent(ownerAgent)
+  activity.setFollow(config.follow)
   applyMode()
   timers.push(setInterval(updateVisibility, 1000), setInterval(checkPids, PID_CHECK_MS), setInterval(checkAsk, 300))
   if (!snapshotMode) {
@@ -754,7 +762,7 @@ app.whenReady().then(() => {
       const sw = settingsWin
       await new Promise(r => sw.webContents.once('did-finish-load', r))
       await new Promise(r => setTimeout(r, 600))
-      const pages = [['home', ''], ['show', "go('show')"], ['size', "stack.length=1;go('size')"], ['about', "stack.length=1;go('about')"], ['try', "stack.length=1;go('try')"]]
+      const pages = [['home', ''], ['show', "go('show')"], ['size', "stack.length=1;go('size')"], ['about', "stack.length=1;go('about')"], ['try', "stack.length=1;go('try')"], ['follow', "stack.length=1;go('follow')"], ['follow_all', "document.querySelectorAll('.row')[2].click()"]]
       for (const [name, js] of pages) {
         if (js) await sw.webContents.executeJavaScript(js)
         await new Promise(r => setTimeout(r, 250))
@@ -1066,6 +1074,7 @@ function sendSettingsState() {
     tryGroups: TRY.map(g => ({ id: g.id, title: g.title, steps: g.steps.map(x => x[1]) })),
     trying: trying && { group: trying.group, only: trying.only, step: trying.order[trying.k] },
     stay: config.stay,
+    follow: config.follow,
     canFollow: process.platform === 'win32',
   })
 }
@@ -1135,6 +1144,14 @@ ipcMain.on('settings:stay', (_, on) => {
   config.stay = !!on
   saveConfig()
   applyMode()
+  sendSettingsState()
+})
+ipcMain.on('settings:follow', (_, mode) => {
+  if (!FOLLOW.includes(mode)) return
+  config.follow = mode
+  saveConfig()
+  activity?.setFollow(mode)
+  checkAsk()
   sendSettingsState()
 })
 ipcMain.on('settings:try', (_, group, only) => runTry(group, only))
